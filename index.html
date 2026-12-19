@@ -1094,9 +1094,11 @@ ${memoText}
             <article data-book-card="${id}" class="bg-[#15181a] border border-[#24292d] rounded-2xl p-3.5 transition hover:border-[#343b41]">
               <div class="flex gap-3.5">
                 <button type="button" data-open-detail="${id}" class="shrink-0 w-[68px] h-[98px] rounded-xl overflow-hidden shadow-lg relative text-left p-2 flex flex-col justify-between border border-white/10" style="background: ${escapeHtml(book.coverBg || 'linear-gradient(145deg, #27272a, #18181b)')}">
-                  <div class="absolute inset-y-0 left-0 w-1.5 bg-black/25"></div>
-                  <span class="text-[10px] font-bold leading-tight text-white/95 line-clamp-3 pl-1">${escapeHtml(book.title)}</span>
-                  <span class="text-[9px] text-white/70 truncate pl-1">${escapeHtml(book.author)}</span>
+                 ${book.coverUrl
+                    ? `<img src="${escapeHtml(book.coverUrl)}" alt="${escapeHtml(book.title)}" loading="lazy" class="absolute inset-0 w-full h-full object-cover" onerror="this.remove();" />`
+                    : `<div class="absolute inset-y-0 left-0 w-1.5 bg-black/25"></div>
+                       <span class="text-[10px] font-bold leading-tight text-white/95 line-clamp-3 pl-1">${escapeHtml(book.title)}</span>
+                       <span class="text-[9px] text-white/70 truncate pl-1">${escapeHtml(book.author)}</span>`}
                 </button>
                 <div class="flex-1 min-w-0 flex flex-col justify-between">
                   <div>
@@ -1538,6 +1540,7 @@ ${memoText}
         document.getElementById('addIsbn').value = item.isbn || '';
         document.getElementById('addDesc').value = item.description || '';
         document.getElementById('addColor').value = item.coverBg || 'linear-gradient(145deg, #1b5e4a 0%, #0f2e25 100%)';
+        window.__pendingCoverUrl = item.coverUrl || '';
         apiSearchResults.classList.add('hidden'); confirmAddBookForm.classList.remove('hidden');
         if (!item.totalPages) document.getElementById('addPages').focus();
       }
@@ -1555,6 +1558,7 @@ ${memoText}
           isbn, totalPages: total, currentPage: status === 'completed' ? total : 0,
           startDate: status === 'want' ? '' : getTodayStr(), status,
           coverBg: document.getElementById('addColor').value, description: document.getElementById('addDesc').value.trim(),
+          coverUrl: window.__pendingCoverUrl || '', // <-- 바로 이 한 줄 추가!
           plan: { mode: 'speed', dailyTargetPages: 25, dailyTargetMinutes: 25, templateType: 'classic' },
           memos: []
         };
