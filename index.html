@@ -1511,7 +1511,9 @@ ${memoText}
               const info = it.volumeInfo || {};
               const ids = info.industryIdentifiers || [];
               const isbnObj = ids.find(x => x.type === 'ISBN_13') || ids[0];
-              return { title: info.title || query, author: Array.isArray(info.authors) ? info.authors.join(', ') : '저자 미상', publisher: info.publisher || '출판사 정보 없음', isbn: isbnObj ? isbnObj.identifier : '', totalPages: info.pageCount || 0, coverBg: palettes[idx % palettes.length], description: info.description || '' };
+              const rawThumb = (info.imageLinks && (info.imageLinks.thumbnail || info.imageLinks.smallThumbnail)) || '';
+                const coverUrl = rawThumb.replace(/^http:\/\//i, 'https://');
+                return { title: info.title || query, author: Array.isArray(info.authors) ? info.authors.join(', ') : '저자 미상', publisher: info.publisher || '출판사 정보 없음', isbn: isbnObj ? isbnObj.identifier : '', totalPages: info.pageCount || 0, coverBg: palettes[idx % palettes.length], coverUrl, description: info.description || '' };
             });
           } else remoteFailed = true;
         } catch (err) { remoteFailed = true; }
