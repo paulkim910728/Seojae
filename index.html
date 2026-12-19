@@ -436,6 +436,7 @@
           start_date: b.startDate || '',
           status: ['reading', 'completed', 'want'].includes(b.status) ? b.status : 'reading',
           cover_bg: b.coverBg || '',
+          cover_url: b.coverUrl || '',
           description: b.description || '',
           memos: Array.isArray(b.memos) ? b.memos : [],
           updated_at: new Date().toISOString()
@@ -454,6 +455,7 @@
           startDate: r.start_date || '',
           status: ['reading', 'completed', 'want'].includes(r.status) ? r.status : 'reading',
           coverBg: r.cover_bg || 'linear-gradient(145deg, #1b5e4a 0%, #0f2e25 100%)',
+          coverUrl: r.cover_url || '',
           description: r.description || '',
           memos: Array.isArray(r.memos) ? r.memos : [],
           plan: r.plan || { mode: 'speed', dailyTargetPages: 25, dailyTargetMinutes: 25, templateType: 'classic' }
