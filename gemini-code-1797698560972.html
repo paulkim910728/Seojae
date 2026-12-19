@@ -1,0 +1,1706 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>서재 — AI 독서 코치 & 원탭 기록</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="내 서재" />
+  <meta name="theme-color" content="#0b0d0e" />
+  <meta name="color-scheme" content="dark" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root { color-scheme: dark; --accent-mint: #5ce0b8; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+      background-color: #0b0d0e; color: #f3f4f6; -webkit-tap-highlight-color: transparent;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    input[type="range"].book-slider {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 8px;
+      border-radius: 9999px; background: #272c30; outline: none; cursor: pointer;
+      touch-action: pan-y;
+    }
+    input[type="range"].book-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 24px; height: 24px; border-radius: 50%;
+      background: #fff; border: 3px solid var(--accent-mint); box-shadow: 0 2px 8px rgba(0,0,0,.45); cursor: grab;
+    }
+    input[type="range"].book-slider::-moz-range-thumb {
+      width: 24px; height: 24px; border-radius: 50%; background: #fff;
+      border: 3px solid var(--accent-mint); box-shadow: 0 2px 8px rgba(0,0,0,.45); cursor: grab;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes popIn { 0% { opacity: 0; transform: translateY(10px) scale(.98); } 100% { opacity: 1; transform: none; } }
+    .animate-pop { animation: popIn .2s ease-out forwards; }
+    @media (prefers-reduced-motion: reduce) { .animate-pop { animation: none; } }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center bg-[#0b0d0e] text-gray-100">
+
+  <div class="w-full max-w-xl min-h-screen flex flex-col bg-[#0b0d0e] border-x border-[#1c2023]/60">
+
+    <header class="sticky top-0 z-30 bg-[#0b0d0e]/90 backdrop-blur-md border-b border-[#1f2428] px-4 pt-4 pb-0">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2.5">
+          <h1 class="text-xl font-bold tracking-tight text-white">서재</h1>
+          <button id="dbStatusBadge" type="button" title="눌러서 Supabase 다시 연결" class="flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#1e2226] text-gray-300 border border-[#272c30] hover:border-[#5ce0b8]/50 transition">
+            <span id="dbStatusDot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+            <span id="dbStatusText">연결 확인 중</span>
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="openAiSettingsBtn" type="button" title="AI 코치 설정" class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-[#5ce0b8] bg-[#5ce0b8]/10 border border-[#5ce0b8]/25 hover:bg-[#5ce0b8]/20 transition">
+            ✨ AI 설정
+          </button>
+          <button id="toggleSearchBtn" type="button" aria-label="서재 내 검색" class="p-2 rounded-xl text-gray-400 hover:text-white hover:bg-[#1e2226] transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" /></svg>
+          </button>
+          <button id="openAddModalBtn" type="button" class="flex items-center gap-1 px-3 py-2 rounded-xl bg-[#5ce0b8] text-[#091511] text-sm font-semibold hover:bg-[#4ad3a9] active:scale-95 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+            <span>책 추가</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="shelfSearchWrap" class="hidden pb-3">
+        <div class="relative">
+          <input id="shelfSearchInput" type="text" placeholder="내 서재에서 책 제목이나 저자 검색..." class="w-full bg-[#15181a] border border-[#272c30] rounded-xl pl-9 pr-8 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[#5ce0b8]" />
+          <svg class="w-4 h-4 text-gray-500 absolute left-3 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" /></svg>
+          <button id="clearShelfSearchBtn" type="button" aria-label="검색어 지우기" class="hidden absolute right-2.5 top-2 text-gray-400 hover:text-white text-xs px-1.5 py-0.5">✕</button>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1 overflow-x-auto no-scrollbar -mx-1 px-1" aria-label="독서 상태 필터">
+        <button data-tab="all" class="tab-btn"></button>
+        <button data-tab="reading" class="tab-btn"></button>
+        <button data-tab="completed" class="tab-btn"></button>
+        <button data-tab="want" class="tab-btn"></button>
+        <button data-tab="calendar" class="tab-btn"></button>
+      </nav>
+    </header>
+
+    <div class="px-4 pt-3 pb-1 flex items-center justify-between text-xs text-gray-400">
+      <span id="summaryStats">오늘도 한 페이지씩 기록해 보세요</span>
+      <div class="flex items-center gap-3">
+        <button id="openBackupBtn" type="button" class="text-[#5ce0b8] hover:text-white underline underline-offset-2 transition py-1">백업·옵시디언</button>
+        <button id="resetDemoBtn" type="button" class="text-gray-500 hover:text-gray-300 underline underline-offset-2 transition py-1">샘플 초기화</button>
+      </div>
+    </div>
+
+    <div id="dbNoticeBanner" class="hidden mx-4 mt-2 bg-amber-500/10 border border-amber-400/25 rounded-2xl px-3.5 py-2.5 flex items-start justify-between gap-2">
+      <div class="text-[11px] text-amber-200/95 leading-relaxed">
+        <strong class="font-semibold text-amber-300">로컬 저장 모드로 동작 중</strong>
+        <p id="dbNoticeMsg" class="mt-0.5 text-amber-200/80">Supabase 테이블이 아직 준비되지 않아 브라우저(localStorage)에 임시 저장 중입니다.</p>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0 pt-0.5">
+        <button id="dbRetryBtn" type="button" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-amber-400/20 text-amber-200 hover:bg-amber-400/30 transition whitespace-nowrap">다시 연결</button>
+        <button id="dbDismissBtn" type="button" aria-label="안내 닫기" class="text-xs px-1.5 py-1 text-amber-200/60 hover:text-amber-100">✕</button>
+      </div>
+    </div>
+
+    <section id="goalSection" class="mx-4 mt-2 bg-[#15181a] border border-[#24292d] rounded-2xl p-3.5 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-xs font-semibold text-white whitespace-nowrap">오늘 목표</span>
+          <span id="todayGoalText" class="text-xs font-bold text-[#5ce0b8] truncate">0 / 50p</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="openTimerModalBtn" type="button" class="text-[11px] px-2.5 py-1 rounded-lg bg-[#5ce0b8]/15 text-[#5ce0b8] border border-[#5ce0b8]/30 font-semibold hover:bg-[#5ce0b8]/25 transition">⏱ 타이머</button>
+          <button id="openGoalModalBtn" type="button" class="text-[11px] px-2.5 py-1 rounded-lg bg-[#1e2226] text-gray-300 hover:text-white border border-[#272c30] transition">목표</button>
+          <button id="toggleHeatmapBtn" type="button" class="text-[11px] px-2.5 py-1 rounded-lg bg-[#1e2226] text-gray-300 border border-[#272c30] transition">잔디 접기</button>
+        </div>
+      </div>
+      <div class="w-full h-2 bg-[#24292d] rounded-full overflow-hidden" role="progressbar" aria-label="오늘 독서 목표 달성률">
+        <div id="todayGoalBar" class="h-full bg-[#5ce0b8] transition-all duration-300" style="width: 0%"></div>
+      </div>
+      <div id="heatmapWrap" class="pt-1 space-y-1.5">
+        <div class="flex items-center justify-between text-[11px] text-gray-400">
+          <span>최근 12주 독서 잔디</span>
+          <span id="streakText" class="text-[#5ce0b8] font-medium">연속 0일째</span>
+        </div>
+        <div id="heatmapGrid" class="grid grid-flow-col grid-rows-7 gap-1 overflow-x-auto no-scrollbar py-0.5"></div>
+      </div>
+    </section>
+
+    <main id="bookList" class="flex-1 px-4 py-3 space-y-3.5 pb-20"></main>
+    <section id="calendarView" class="hidden flex-1 px-4 py-3 space-y-4 pb-20"></section>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] hidden px-4 py-2.5 rounded-full bg-[#1e2226] border border-[#5ce0b8]/40 text-sm text-white shadow-2xl flex items-center gap-2 whitespace-nowrap max-w-[92vw]">
+    <span class="w-2 h-2 rounded-full bg-[#5ce0b8] shrink-0"></span>
+    <span id="toastMsg" class="truncate"></span>
+  </div>
+
+  <!-- Add Book Modal -->
+  <div id="addBookModal" data-modal class="fixed inset-0 z-40 hidden bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div role="dialog" aria-modal="true" aria-label="새 책 추가" class="w-full max-w-lg bg-[#15181a] border border-[#272c30] rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col animate-pop overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#272c30] flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-white">새 책 추가</h2>
+          <p class="text-xs text-gray-400 mt-0.5">제목만 입력하면 도서 정보와 총 페이지 수를 자동으로 가져옵니다</p>
+        </div>
+        <button id="closeAddModalBtn" type="button" aria-label="닫기" class="p-1.5 rounded-xl text-gray-400 hover:text-white hover:bg-[#272c30]">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4">
+        <form id="bookSearchForm" class="flex gap-2">
+          <input id="apiSearchInput" type="text" placeholder="예: 사피엔스, 도둑맞은 집중력, 원씽..." class="flex-1 min-w-0 bg-[#0b0d0e] border border-[#272c30] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[#5ce0b8]" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-[#5ce0b8] text-[#091511] text-sm font-semibold hover:bg-[#4ad3a9] transition whitespace-nowrap">검색</button>
+        </form>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[11px] text-gray-500 mr-1">추천 검색어:</span>
+          <button type="button" data-quick-query="사피엔스" class="quick-query-btn text-xs px-2.5 py-1.5 rounded-lg bg-[#1e2226] text-gray-300 hover:text-[#5ce0b8] border border-[#272c30] transition">사피엔스</button>
+          <button type="button" data-quick-query="도둑맞은 집중력" class="quick-query-btn text-xs px-2.5 py-1.5 rounded-lg bg-[#1e2226] text-gray-300 hover:text-[#5ce0b8] border border-[#272c30] transition">도둑맞은 집중력</button>
+          <button type="button" data-quick-query="원씽" class="quick-query-btn text-xs px-2.5 py-1.5 rounded-lg bg-[#1e2226] text-gray-300 hover:text-[#5ce0b8] border border-[#272c30] transition">원씽</button>
+          <button type="button" data-quick-query="코스모스" class="quick-query-btn text-xs px-2.5 py-1.5 rounded-lg bg-[#1e2226] text-gray-300 hover:text-[#5ce0b8] border border-[#272c30] transition">코스모스</button>
+        </div>
+        <div id="apiSearchResults" class="space-y-2.5"></div>
+
+        <form id="confirmAddBookForm" class="hidden space-y-3 pt-2 border-t border-[#272c30]">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-[#5ce0b8]">자동으로 불러온 책 정보</span>
+            <button id="backToSearchBtn" type="button" class="text-xs text-gray-400 hover:text-white py-1">다시 검색</button>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="col-span-2">
+              <label for="addTitle" class="block text-xs text-gray-400 mb-1">제목</label>
+              <input id="addTitle" type="text" required class="w-full bg-[#0b0d0e] border border-[#272c30] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#5ce0b8]" />
+            </div>
+            <div>
+              <label for="addAuthor" class="block text-xs text-gray-400 mb-1">저자</label>
+              <input id="addAuthor" type="text" class="w-full bg-[#0b0d0e] border border-[#272c30] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#5ce0b8]" />
+            </div>
+            <div>
+              <label for="addPublisher" class="block text-xs text-gray-400 mb-1">출판사</label>
+              <input id="addPublisher" type="text" class="w-full bg-[#0b0d0e] border border-[#272c30] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#5ce0b8]" />
+            </div>
+            <div>
+              <label for="addPages" class="block text-xs text-gray-400 mb-1">총 페이지 수</label>
+              <input id="addPages" type="number" inputmode="numeric" min="1" max="5000" required placeholder="직접 입력" class="w-full bg-[#0b0d0e] border border-[#272c30] rounded-xl px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-[#5ce0b8]" />
+            </div>
+            <div>
+              <label for="addStatus" class="block text-xs text-gray-400 mb-1">등록 상태</label>
+              <select id="addStatus" class="w-full bg-[#0b0d0e] border border-[#272c30] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#5ce0b8]">
+                <option value="reading">읽고 있는 책</option>
+                <option value="want">읽고 싶은 책</option>
+                <option value="completed">읽은 책</option>
+              </select>
+            </div>
+          </div>
+          <input id="addIsbn" type="hidden" />
+          <input id="addDesc" type="hidden" />
+          <input id="addColor" type="hidden" />
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-[#5ce0b8] text-[#091511] text-sm font-bold hover:bg-[#4ad3a9] transition">내 서재에 추가하기</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail Modal -->
+  <div id="detailModal" data-modal class="fixed inset-0 z-40 hidden bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div role="dialog" aria-modal="true" aria-label="책 상세 정보" class="w-full max-w-lg bg-[#15181a] border border-[#272c30] rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col animate-pop overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#272c30] flex items-center justify-between">
+        <h2 id="detailModalTitle" class="text-base font-bold text-white truncate pr-4">책 상세 정보</h2>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="deleteBookBtn" type="button" class="text-xs px-2.5 py-1.5 rounded-lg text-rose-400 hover:bg-rose-500/10 transition">삭제</button>
+          <button id="closeDetailModalBtn" type="button" aria-label="닫기" class="p-1.5 rounded-xl text-gray-400 hover:text-white hover:bg-[#272c30]">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
+        </div>
+      </div>
+      <div id="deleteConfirmBar" class="hidden bg-rose-950/60 border-b border-rose-500/30 px-5 py-3 flex items-center justify-between">
+        <span class="text-xs text-rose-200">이 책을 서재에서 삭제할까요?</span>
+        <div class="flex gap-2">
+          <button id="cancelDeleteBtn" type="button" class="text-xs px-2.5 py-1.5 rounded-lg bg-[#272c30] text-gray-200">취소</button>
+          <button id="confirmDeleteBtn" type="button" class="text-xs px-2.5 py-1.5 rounded-lg bg-rose-500 text-white font-semibold">삭제 확인</button>
+        </div>
+      </div>
+      <div id="detailModalBody" class="p-5 overflow-y-auto space-y-5"></div>
+    </div>
+  </div>
+
+  <!-- Focus Timer Modal -->
+  <div id="timerModal" data-modal class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-label="집중 독서 타이머" class="w-full max-w-sm bg-[#15181a] border border-[#272c30] rounded-3xl p-5 space-y-4 animate-pop">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">⏱ 집중 독서 타이머</h3>
+        <button id="closeTimerModalBtn" type="button" aria-label="닫기" class="p-1 rounded-lg text-gray-400 hover:text-white">✕</button>
+      </div>
+      <div>
+        <label for="timerBookSelect" class="block text-xs text-gray-400 mb-1">읽을 책 선택</label>
+        <select id="timerBookSelect" class="w-full bg-[#0b0d0e] border border-[#272c30] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#5ce0b8]"></select>
+      </div>
+      <div class="flex justify-center gap-1.5">
+        <button type="button" data-timer-min="15" class="timer-preset-btn text-xs px-3 py-1.5 rounded-lg bg-[#1e2226] text-gray-300 border border-[#272c30]">15분</button>
+        <button type="button" data-timer-min="25" class="timer-preset-btn text-xs px-3 py-1.5 rounded-lg bg-[#5ce0b8]/15 text-[#5ce0b8] border border-[#5ce0b8]/30 font-semibold">25분</button>
+        <button type="button" data-timer-min="45" class="timer-preset-btn text-xs px-3 py-1.5 rounded-lg bg-[#1e2226] text-gray-300 border border-[#272c30]">45분</button>
+      </div>
+      <div class="py-4 text-center">
+        <div id="timerDisplay" class="text-5xl font-bold tracking-wider text-white tabular-nums">25:00</div>
+        <p id="timerSubText" class="text-xs text-gray-400 mt-1.5">집중 시간 + 페이지 기록으로 깊게 읽어보세요</p>
+      </div>
+      <div class="flex gap-2">
+        <button id="timerStartPauseBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-[#5ce0b8] text-[#091511] text-sm font-bold hover:bg-[#4ad3a9] transition">시작</button>
+        <button id="timerFinishBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-[#1e2226] text-gray-200 text-sm font-semibold border border-[#272c30] hover:border-[#5ce0b8]/40 transition">종료 및 기록</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Settings Modal -->
+  <div id="aiSettingsModal" data-modal class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <form id="aiSettingsForm" role="dialog" aria-modal="true" aria-label="AI 코치 설정" class="w-full max-w-sm bg-[#15181a] border border-[#272c30] rounded-2xl p-5 space-y-4 animate-pop">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white">✨ AI 독서 코치 설정</h3>
+        <button id="closeAiSettingsBtn" type="button" class="text-gray-400 hover:text-white text-xs px-1.5 py-0.5">✕</button>
+      </div>
+      <p class="text-[11px] text-gray-400 leading-relaxed">
+        Gemini API 키를 입력하면 실제 Gemini 모델로 메모를 다듬고 피드백을 생성합니다. 비워두면 무료 <strong>스마트 정리 모드(로컬)</strong>로 동작합니다. 키는 내 브라우저(localStorage)에만 저장됩니다.
+      </p>
+      <div>
+        <label for="geminiKeyInput" class="block text-xs text-gray-300 mb-1">Gemini API Key (선택)</label>
+        <input id="geminiKeyInput" type="password" placeholder="AIza..." class="w-full bg-[#0b0d0e] border border-[#272c30] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#5ce0b8]" />
+      </div>
+      <div class="flex gap-2">
+        <button id="clearGeminiKeyBtn" type="button" class="px-3 py-2.5 rounded-xl bg-[#272c30] text-xs text-gray-300 hover:text-white transition">키 삭제</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#5ce0b8] text-[#091511] text-xs font-bold hover:bg-[#4ad3a9] transition">저장</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Direct Page Modal -->
+  <div id="pageInputModal" data-modal class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <form id="directPageForm" role="dialog" aria-modal="true" aria-label="페이지 직접 입력" class="w-full max-w-xs bg-[#15181a] border border-[#272c30] rounded-2xl p-5 space-y-4 animate-pop">
+      <div>
+        <h3 id="directPageBookTitle" class="text-sm font-bold text-white truncate">페이지 직접 입력</h3>
+        <p class="text-xs text-gray-400 mt-0.5">현재 읽은 페이지를 입력하세요</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <input id="directPageInput" type="number" inputmode="numeric" min="0" class="flex-1 min-w-0 bg-[#0b0d0e] border border-[#272c30] focus:border-[#5ce0b8] rounded-xl px-3.5 py-2.5 text-lg font-bold text-white text-center focus:outline-none" />
+        <span id="directPageMax" class="text-sm text-gray-400 font-medium">/ 320p</span>
+      </div>
+      <div class="flex gap-2">
+        <button id="cancelDirectPageBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-[#272c30] text-sm text-gray-300 hover:text-white transition">취소</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#5ce0b8] text-[#091511] text-sm font-bold hover:bg-[#4ad3a9] transition">저장</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Goal Modal -->
+  <div id="goalModal" data-modal class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <form id="goalForm" role="dialog" aria-modal="true" aria-label="하루 독서 목표 설정" class="w-full max-w-xs bg-[#15181a] border border-[#272c30] rounded-2xl p-5 space-y-4 animate-pop">
+      <div>
+        <h3 class="text-sm font-bold text-white">하루 독서 목표 설정</h3>
+        <p class="text-xs text-gray-400 mt-0.5">매일 읽고 싶은 목표 페이지 수를 입력하세요</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <input id="goalInput" type="number" inputmode="numeric" min="5" max="1000" required class="flex-1 min-w-0 bg-[#0b0d0e] border border-[#272c30] focus:border-[#5ce0b8] rounded-xl px-3.5 py-2.5 text-lg font-bold text-white text-center focus:outline-none" />
+        <span class="text-sm text-gray-400 font-medium">페이지 / 일</span>
+      </div>
+      <div class="flex gap-1.5 justify-center">
+        <button type="button" data-goal-preset="15" class="goal-preset-btn text-xs px-3 py-1.5 rounded-lg bg-[#1e2226] text-gray-300 border border-[#272c30]">15p</button>
+        <button type="button" data-goal-preset="25" class="goal-preset-btn text-xs px-3 py-1.5 rounded-lg bg-[#1e2226] text-gray-300 border border-[#272c30]">25p</button>
+        <button type="button" data-goal-preset="50" class="goal-preset-btn text-xs px-3 py-1.5 rounded-lg bg-[#1e2226] text-gray-300 border border-[#272c30]">50p</button>
+      </div>
+      <div class="flex gap-2">
+        <button id="cancelGoalBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-[#272c30] text-sm text-gray-300 hover:text-white transition">취소</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#5ce0b8] text-[#091511] text-sm font-bold hover:bg-[#4ad3a9] transition">저장</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Backup / Restore / Obsidian Export Modal -->
+  <div id="backupModal" data-modal class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div role="dialog" aria-modal="true" aria-label="백업 및 옵시디언 내보내기" class="w-full max-w-lg bg-[#15181a] border border-[#272c30] rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col animate-pop overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#272c30] flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-white">백업 · 복원 · 옵시디언 내보내기</h2>
+          <p id="lastBackupText" class="text-xs text-gray-400 mt-0.5">아직 백업한 적이 없어요</p>
+        </div>
+        <button id="closeBackupBtn" type="button" aria-label="닫기" class="p-1.5 rounded-xl text-gray-400 hover:text-white hover:bg-[#272c30]">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-5">
+        <section class="space-y-2 bg-[#0b0d0e] border border-[#5ce0b8]/25 rounded-2xl p-3.5">
+          <h3 class="text-xs font-semibold text-[#5ce0b8]">🟣 옵시디언(Markdown)으로 내보내기</h3>
+          <p class="text-[11px] text-gray-400">전체 서재의 책 정보, 독서 메모, AI 코치 피드백, 해시태그를 옵시디언에서 바로 열리는 <code>.md</code> 파일로 저장하거나 복사합니다.</p>
+          <div class="flex gap-2">
+            <button id="exportAllMdBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-[#5ce0b8] text-[#091511] text-xs font-bold hover:bg-[#4ad3a9] transition">전체 .md 저장</button>
+            <button id="copyAllMdBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-[#1e2226] text-gray-200 text-xs font-medium border border-[#272c30] hover:border-[#5ce0b8]/50 transition">전체 마크다운 복사</button>
+          </div>
+        </section>
+
+        <section class="space-y-2 pt-2 border-t border-[#272c30]">
+          <h3 class="text-xs font-semibold text-gray-300">1. JSON 백업하기</h3>
+          <div class="flex gap-2">
+            <button id="exportFileBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-[#1e2226] text-gray-200 text-xs font-bold border border-[#272c30] hover:border-[#5ce0b8]/50 transition">JSON 파일 저장</button>
+            <button id="exportCopyBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-[#1e2226] text-gray-200 text-xs font-medium border border-[#272c30] hover:border-[#5ce0b8]/50 transition">텍스트 복사</button>
+          </div>
+        </section>
+
+        <section class="space-y-2 pt-3 border-t border-[#272c30]">
+          <h3 class="text-xs font-semibold text-gray-300">2. 복원하기</h3>
+          <label class="block w-full text-center py-2.5 rounded-xl bg-[#1e2226] text-gray-200 text-xs font-medium border border-[#272c30] hover:border-[#5ce0b8]/50 cursor-pointer transition">
+            백업 파일 선택
+            <input id="importFileInput" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+          <textarea id="backupText" rows="3" placeholder="또는 복사해 둔 백업 텍스트를 여기에 붙여넣기" class="w-full bg-[#0b0d0e] border border-[#272c30] rounded-xl px-3 py-2 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-[#5ce0b8]"></textarea>
+          <button id="importTextBtn" type="button" class="w-full py-2 rounded-xl bg-[#1e2226] text-gray-300 text-xs font-medium border border-[#272c30] hover:text-white transition">붙여넣은 내용 확인</button>
+          <div id="importActions" class="hidden space-y-2 bg-[#0b0d0e] border border-[#272c30] rounded-xl p-3">
+            <p id="importSummary" class="text-xs text-gray-200"></p>
+            <div class="flex gap-2">
+              <button id="importMergeBtn" type="button" class="flex-1 py-2 rounded-lg bg-[#5ce0b8] text-[#091511] text-xs font-bold">합치기 (기존 유지)</button>
+              <button id="importReplaceBtn" type="button" class="flex-1 py-2 rounded-lg bg-rose-500/90 text-white text-xs font-bold">덮어쓰기</button>
+            </div>
+          </div>
+          <p id="backupMsg" class="text-xs text-[#5ce0b8]" role="status"></p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'bukjeok_prototype_books_v1';
+      const LOGS_STORAGE_KEY = 'bukjeok_prototype_logs_v1';
+      const DAILY_BOOKS_KEY = 'bukjeok_prototype_daily_books_v1';
+      const GOAL_STORAGE_KEY = 'bukjeok_prototype_goal_v1';
+      const GEMINI_KEY_STORAGE = 'seojae_gemini_api_key_v1';
+      const LAST_BACKUP_KEY = 'bukjeok_prototype_last_backup_v1';
+
+      // ===== Supabase 연동 설정 =====
+      const SUPABASE_URL = 'https://gxhxeipekggkejkjhybr.supabase.co';
+      const SUPABASE_KEY = 'sb_publishable_9O97mH5ths-PKXAD1ZXmRw_of1vd612';
+      let sbClient = null;
+      let dbConnected = false;
+      let dbChannel = null;
+
+      // ===== 독서 템플릿 정의 =====
+      const NOTE_TEMPLATES = {
+        classic: {
+          label: '고전·인문형',
+          text: `[제 __장] 챕터 제목\n- 핵심 원칙: \n- 대표 사례: \n- 내 생각/적용: \n- 키워드: #`
+        },
+        essay: {
+          label: '에세이형',
+          text: `- 마음에 남은 문장: ""\n- 그때 든 생각/기억: \n- 키워드: #`
+        },
+        action: {
+          label: '실용·액션형',
+          text: `- 핵심 팁/인사이트: \n- 내 일(프로젝트) 적용점: \n- 실행할 일(To-do): \n- 키워드: #`
+        }
+      };
+
+      function setDbStatus(mode, noticeText) {
+        const dot = document.getElementById('dbStatusDot');
+        const txt = document.getElementById('dbStatusText');
+        const banner = document.getElementById('dbNoticeBanner');
+        const noticeMsg = document.getElementById('dbNoticeMsg');
+
+        if (mode === 'connected') {
+          dbConnected = true;
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-[#5ce0b8]';
+          txt.textContent = 'DB 동기화';
+          banner.classList.add('hidden');
+        } else if (mode === 'connecting') {
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse';
+          txt.textContent = '연결 중…';
+        } else {
+          dbConnected = false;
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+          txt.textContent = '로컬 저장';
+          if (noticeText) {
+            noticeMsg.textContent = noticeText;
+            banner.classList.remove('hidden');
+          }
+        }
+      }
+
+      function bookToRow(b) {
+        return {
+          id: b.id,
+          title: b.title,
+          author: b.author || '저자 미상',
+          publisher: b.publisher || '출판사 미상',
+          isbn: b.isbn || '',
+          total_pages: Math.max(1, Math.round(Number(b.totalPages) || 1)),
+          current_page: Math.max(0, Math.round(Number(b.currentPage) || 0)),
+          start_date: b.startDate || '',
+          status: ['reading', 'completed', 'want'].includes(b.status) ? b.status : 'reading',
+          cover_bg: b.coverBg || '',
+          description: b.description || '',
+          memos: Array.isArray(b.memos) ? b.memos : [],
+          updated_at: new Date().toISOString()
+        };
+      }
+
+      function rowToBook(r) {
+        return {
+          id: r.id,
+          title: r.title,
+          author: r.author || '저자 미상',
+          publisher: r.publisher || '출판사 미상',
+          isbn: r.isbn || '',
+          totalPages: Math.max(1, Number(r.total_pages) || 1),
+          currentPage: Math.max(0, Number(r.current_page) || 0),
+          startDate: r.start_date || '',
+          status: ['reading', 'completed', 'want'].includes(r.status) ? r.status : 'reading',
+          coverBg: r.cover_bg || 'linear-gradient(145deg, #1b5e4a 0%, #0f2e25 100%)',
+          description: r.description || '',
+          memos: Array.isArray(r.memos) ? r.memos : [],
+          plan: r.plan || { mode: 'speed', dailyTargetPages: 25, dailyTargetMinutes: 25, templateType: 'classic' }
+        };
+      }
+
+      async function initSupabase(showFeedback) {
+        setDbStatus('connecting');
+        if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+          setDbStatus('local', 'Supabase 라이브러리를 불러오지 못해 로컬 저장소(localStorage)로 동작 중입니다.');
+          return;
+        }
+        try {
+          if (!sbClient) {
+            sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+              auth: { persistSession: false, autoRefreshToken: false }
+            });
+          }
+
+          const [booksRes, logsRes, goalRes] = await Promise.all([
+            sbClient.from('books').select('*').order('created_at', { ascending: false }),
+            sbClient.from('reading_logs').select('*'),
+            sbClient.from('app_settings').select('*').eq('id', 1).maybeSingle()
+          ]);
+
+          const err = booksRes.error || logsRes.error || goalRes.error;
+          if (err) {
+            const msg = String(err.message || '');
+            const missingTable = /relation|schema cache|not find|PGRST205|42P01/i.test(msg + ' ' + (err.code || ''));
+            const detail = missingTable
+              ? 'Supabase SQL Editor에서 books, reading_logs, app_settings 테이블을 먼저 실행해 주세요. 지금은 로컬 저장소로 안전하게 동작 중입니다.'
+              : `Supabase 연결 실패 (${msg || '네트워크/권한 오류'}). 지금은 로컬 저장소로 동작 중입니다.`;
+            setDbStatus('local', detail);
+            if (showFeedback) showToast('테이블 생성 또는 연결을 확인해 주세요');
+            return;
+          }
+
+          setDbStatus('connected');
+
+          if (Array.isArray(booksRes.data) && booksRes.data.length > 0) {
+            const localMap = new Map(books.map(b => [b.id, b.plan]));
+            books = booksRes.data.map(r => {
+              const nb = rowToBook(r);
+              if (localMap.has(nb.id)) nb.plan = localMap.get(nb.id);
+              return nb;
+            });
+            saveBooks();
+          } else {
+            await syncAllToDb(true);
+          }
+
+          if (Array.isArray(logsRes.data) && logsRes.data.length > 0) {
+            const nextLogs = {};
+            const nextDailyBooks = {};
+            logsRes.data.forEach(row => {
+              if (row.read_date) {
+                nextLogs[row.read_date] = Number(row.pages_read) || 0;
+                if (row.book_id) nextDailyBooks[row.read_date] = row.book_id;
+              }
+            });
+            dailyLogs = nextLogs;
+            dailyBooks = nextDailyBooks;
+            saveDailyLogs();
+            saveDailyBooks();
+          }
+
+          if (goalRes.data && Number(goalRes.data.daily_goal) >= 5) {
+            dailyGoal = Number(goalRes.data.daily_goal);
+            saveDailyGoal();
+          }
+
+          renderGoalAndHeatmap();
+          renderView();
+          subscribeRealtime();
+          if (showFeedback) showToast('Supabase DB와 동기화되었어요');
+        } catch (e) {
+          setDbStatus('local', 'Supabase 서버에 연결할 수 없어 로컬 저장소로 동작 중입니다.');
+          if (showFeedback) showToast('연결 실패 · 로컬 저장 모드로 유지합니다');
+        }
+      }
+
+      async function upsertBookToDb(book) {
+        if (!dbConnected || !sbClient || !book) return;
+        try {
+          const { error } = await sbClient.from('books').upsert(bookToRow(book), { onConflict: 'id' });
+          if (error) setDbStatus('local', `책 저장 동기화 실패: ${error.message}`);
+        } catch (e) {}
+      }
+
+      async function deleteBookFromDb(bookId) {
+        if (!dbConnected || !sbClient || !bookId) return;
+        try { await sbClient.from('books').delete().eq('id', bookId); } catch (e) {}
+      }
+
+      async function upsertReadingLogToDb(dateKey, pagesRead, bookId) {
+        if (!dbConnected || !sbClient) return;
+        try {
+          await sbClient.from('reading_logs').upsert({
+            read_date: dateKey,
+            pages_read: Math.max(0, Math.round(Number(pagesRead) || 0)),
+            book_id: bookId || null,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'read_date' });
+        } catch (e) {}
+      }
+
+      async function upsertGoalToDb(goal) {
+        if (!dbConnected || !sbClient) return;
+        try { await sbClient.from('app_settings').upsert({ id: 1, daily_goal: goal }, { onConflict: 'id' }); } catch (e) {}
+      }
+
+      async function syncAllToDb(replaceMode) {
+        if (!dbConnected || !sbClient) return;
+        try {
+          if (replaceMode) {
+            await sbClient.from('reading_logs').delete().neq('read_date', '1900-01-01');
+            await sbClient.from('books').delete().neq('id', '');
+          }
+          if (books.length > 0) {
+            await sbClient.from('books').upsert(books.map(bookToRow), { onConflict: 'id' });
+          }
+          const logRows = Object.keys(dailyLogs).map(k => ({
+            read_date: k,
+            pages_read: Math.max(0, Math.round(Number(dailyLogs[k]) || 0)),
+            book_id: dailyBooks[k] || null,
+            updated_at: new Date().toISOString()
+          }));
+          if (logRows.length > 0) {
+            await sbClient.from('reading_logs').upsert(logRows, { onConflict: 'read_date' });
+          }
+          await sbClient.from('app_settings').upsert({ id: 1, daily_goal: dailyGoal }, { onConflict: 'id' });
+        } catch (e) {}
+      }
+
+      function subscribeRealtime() {
+        if (!sbClient || dbChannel) return;
+        try {
+          dbChannel = sbClient.channel('seojae-live')
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'books' }, async () => {
+              const { data } = await sbClient.from('books').select('*').order('created_at', { ascending: false });
+              if (Array.isArray(data)) {
+                const localMap = new Map(books.map(b => [b.id, b.plan]));
+                books = data.map(r => {
+                  const nb = rowToBook(r);
+                  if (localMap.has(nb.id)) nb.plan = localMap.get(nb.id);
+                  return nb;
+                });
+                saveBooks();
+                renderView();
+              }
+            })
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'reading_logs' }, async () => {
+              const { data } = await sbClient.from('reading_logs').select('*');
+              if (Array.isArray(data)) {
+                const nextLogs = {};
+                const nextDailyBooks = {};
+                data.forEach(r => {
+                  nextLogs[r.read_date] = Number(r.pages_read) || 0;
+                  if (r.book_id) nextDailyBooks[r.read_date] = r.book_id;
+                });
+                dailyLogs = nextLogs;
+                dailyBooks = nextDailyBooks;
+                saveDailyLogs();
+                saveDailyBooks();
+                renderGoalAndHeatmap();
+                if (activeTab === 'calendar') renderCalendarView();
+              }
+            })
+            .subscribe();
+        } catch (e) {}
+      }
+
+      function getDateKey(offsetDays = 0) {
+        const d = new Date();
+        d.setDate(d.getDate() + offsetDays);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+      function getTodayStr() { return getDateKey(0).replace(/-/g, '.'); }
+
+      function buildInitialLogs() {
+        const logs = {};
+        const pattern = [12, 0, 28, 45, 18, 52, 30, 0, 15, 60, 40, 22, 0, 35, 50, 14, 26, 48, 0, 32, 40];
+        pattern.forEach((pages, idx) => {
+          if (pages > 0) logs[getDateKey(-(pattern.length - idx))] = pages;
+        });
+        logs[getDateKey(0)] = 20;
+        return logs;
+      }
+      function buildInitialDailyBooks() {
+        const map = {};
+        const d = new Date();
+        const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        map[`${ym}-01`] = 'book-1';
+        map[`${ym}-02`] = 'book-1';
+        map[`${ym}-05`] = 'book-3';
+        map[getDateKey(0)] = 'book-3';
+        return map;
+      }
+      function loadDailyLogs() {
+        try {
+          const raw = localStorage.getItem(LOGS_STORAGE_KEY);
+          if (raw) { const p = JSON.parse(raw); if (p && typeof p === 'object') return p; }
+        } catch (e) {}
+        return buildInitialLogs();
+      }
+      function loadDailyBooks() {
+        try {
+          const raw = localStorage.getItem(DAILY_BOOKS_KEY);
+          if (raw) { const p = JSON.parse(raw); if (p && typeof p === 'object') return p; }
+        } catch (e) {}
+        return buildInitialDailyBooks();
+      }
+      function saveDailyLogs() { try { localStorage.setItem(LOGS_STORAGE_KEY, JSON.stringify(dailyLogs)); } catch (e) {} }
+      function saveDailyBooks() { try { localStorage.setItem(DAILY_BOOKS_KEY, JSON.stringify(dailyBooks)); } catch (e) {} }
+      function loadDailyGoal() {
+        try { const v = Number(localStorage.getItem(GOAL_STORAGE_KEY)); if (v >= 5) return v; } catch (e) {}
+        return 50;
+      }
+      function saveDailyGoal() { try { localStorage.setItem(GOAL_STORAGE_KEY, String(dailyGoal)); } catch (e) {} }
+
+      const INITIAL_BOOKS = [
+        { id: 'book-1', title: '일 잘하는 직장인의 AI 활용법', author: '김성민 외', publisher: '디지털북스', isbn: '9791169212011', totalPages: 320, currentPage: 60, startDate: '2026.12.01', status: 'reading', coverBg: 'linear-gradient(145deg, #1b5e4a 0%, #0f2e25 100%)', description: '구글 제미나이, 노트북LM 등 AI를 실무에 바로 적용하는 업무 자동화 안내서.', plan: { mode: 'speed', dailyTargetPages: 25, dailyTargetMinutes: 20, templateType: 'action' }, memos: [{ page: 42, date: '2026.12.05', text: '반복 문서 작업 자동화 프롬프트 구조가 실무에 바로 쓸 만함.' }] },
+        { id: 'book-2', title: '클루지', author: '개리 마커스', publisher: '갤리온', isbn: '9788901234567', totalPages: 312, currentPage: 0, startDate: '2026.11.30', status: 'reading', coverBg: 'linear-gradient(145deg, #d97706 0%, #991b1b 100%)', description: '인간의 마음은 왜 불완전할까? 생각의 역사를 뒤집는 기막힌 발견.', plan: { mode: 'deep', dailyTargetPages: 15, dailyTargetMinutes: 25, templateType: 'classic' }, memos: [] },
+        { id: 'book-3', title: '군주론', author: '니콜로 마키아벨리', publisher: '현대지성', isbn: '9791166817878', totalPages: 256, currentPage: 103, startDate: '2026.11.27', status: 'reading', coverBg: 'linear-gradient(145deg, #14532d 0%, #052e16 100%)', description: '김운찬 교수의 이탈리아어 원전 완역본. 냉엄한 현실에서 리더가 갖춰야 할 처세술과 리더십.', plan: { mode: 'deep', dailyTargetPages: 12, dailyTargetMinutes: 25, templateType: 'classic' }, memos: [{ page: 88, date: '2026.12.19', durationMin: 25, text: '[제 15장] 칭찬과 비난에 연연하지 말 것. 배터리 생산 라인 투자 시점에 설계 변경 요구를 강하게 반대해 긴장감을 주었다.', aiFeedback: { refined: '• 핵심 원칙: 목적(생존과 안정)을 위해 필요할 땐 비난(악평)을 감수한다.\n• 실전 적용: 배터리 라인 투자 일정 지연을 막고자 전략적 반대를 통해 조직의 실행력을 끌어올렸다.', comment: '실무 이슈와 고전의 통찰을 정확하게 연결하신 노련한 리더십 사례입니다.', keywords: ['#칭찬과비판', '#PM리더십', '#전략적반대'], followUp: '다음 주 유관 부서들의 반응은 어땠는지 추가로 기록해 보시겠어요?' } }] },
+        { id: 'book-4', title: '기술공화국 선언', author: '알렉산더 카프, 니콜라스 자미스카', publisher: '김영사', isbn: '9788934945673', totalPages: 360, currentPage: 60, startDate: '2026.11.29', status: 'reading', coverBg: 'linear-gradient(145deg, #3f3f46 0%, #18181b 100%)', description: '강력한 기술, 흔들리는 가치, 인류의 미래는 어디로 가는가. 팔란티어 창업자가 꿈꾸는 기술의 미래.', plan: { mode: 'speed', dailyTargetPages: 25, dailyTargetMinutes: 20, templateType: 'classic' }, memos: [] },
+        { id: 'book-5', title: '도둑맞은 집중력', author: '요한 하리', publisher: '어크로스', isbn: '9791167740984', totalPages: 464, currentPage: 464, startDate: '2026.10.11', status: 'completed', coverBg: 'linear-gradient(145deg, #9f1239 0%, #4c0519 100%)', description: '집중력 위기의 진짜 원인을 개인이 아닌 환경과 시스템에서 추적한 책.', plan: { mode: 'speed', dailyTargetPages: 30, dailyTargetMinutes: 30, templateType: 'action' }, memos: [{ page: 464, date: '2026.10.28', text: '스마트폰 알림 정리와 깊은 독서 시간 확보가 핵심.' }] },
+        { id: 'book-6', title: '사피엔스', author: '유발 하라리', publisher: '김영사', isbn: '9788934972464', totalPages: 636, currentPage: 636, startDate: '2026.08.02', status: 'completed', coverBg: 'linear-gradient(145deg, #78350f 0%, #451a03 100%)', description: '유인원에서 사이보그까지 인간 역사의 거대한 흐름을 짚은 인류사.', plan: { mode: 'deep', dailyTargetPages: 20, dailyTargetMinutes: 30, templateType: 'classic' }, memos: [] },
+        { id: 'book-7', title: '데일 카네기 인간관계론', author: '데일 카네기', publisher: '현대지성', isbn: '9791187142560', totalPages: 352, currentPage: 352, startDate: '2026.06.15', status: 'completed', coverBg: 'linear-gradient(145deg, #1e3a8a 0%, #0f172a 100%)', description: '상대의 입장에서 생각하고 진심으로 관심을 기울이는 소통의 고전.', plan: { mode: 'speed', dailyTargetPages: 25, dailyTargetMinutes: 20, templateType: 'action' }, memos: [] }
+      ];
+
+      const KOREAN_BOOK_CATALOG = [
+        { title: '사피엔스', author: '유발 하라리', publisher: '김영사', isbn: '9788934972464', totalPages: 636, coverBg: 'linear-gradient(145deg, #78350f 0%, #451a03 100%)', description: '인지혁명, 농업혁명, 과학혁명을 거쳐 인류가 걸어온 길을 조명한 빅히스토리.' },
+        { title: '도둑맞은 집중력', author: '요한 하리', publisher: '어크로스', isbn: '9791167740984', totalPages: 464, coverBg: 'linear-gradient(145deg, #9f1239 0%, #4c0519 100%)', description: '왜 우리는 깊이 집중하지 못하게 되었는가? 12가지 집중력 위기의 원인과 해법.' },
+        { title: '원씽 (The One Thing)', author: '게리 켈러, 제이 파파산', publisher: '비즈니스북스', isbn: '9788997575169', totalPages: 280, coverBg: 'linear-gradient(145deg, #b45309 0%, #451a03 100%)', description: '복잡한 세상을 이기는 단순함의 힘. 지금 당장 해야 할 단 하나의 일에 집중하라.' },
+        { title: '코스모스', author: '칼 세이건', publisher: '사이언스북스', isbn: '9788983711892', totalPages: 719, coverBg: 'linear-gradient(145deg, #1e1b4b 0%, #090d16 100%)', description: '우주와 생명의 기원, 인류의 탐험을 시적인 문장으로 풀어낸 현대 과학의 고전.' },
+        { title: '불편한 편의점', author: '김호연', publisher: '나무옆의자', isbn: '9791161571188', totalPages: 268, coverBg: 'linear-gradient(145deg, #065f46 0%, #022c22 100%)', description: '서울역 노숙인이 청파동 작은 편의점의 야간 알바로 일하며 벌어지는 따뜻한 이야기.' },
+        { title: '세이노의 가르침', author: '세이노', publisher: '데이원', isbn: '9791168473690', totalPages: 736, coverBg: 'linear-gradient(145deg, #374151 0%, #111827 100%)', description: '부와 인생을 대하는 태도에 대한 직설적이고 현실적인 조언 모음집.' }
+      ];
+
+      let books = loadBooks();
+      let dailyLogs = loadDailyLogs();
+      let dailyBooks = loadDailyBooks();
+      let dailyGoal = loadDailyGoal();
+      let activeTab = 'all';
+      let shelfSearchQuery = '';
+      let activeDetailBookId = null;
+      let directPageBookId = null;
+      let toastTimer = null;
+      let searchSeq = 0;
+      let resetArmed = false;
+      let resetTimer = null;
+      let calendarMonthOffset = 0;
+      let calendarFilter = 'all';
+      let pendingDurationMin = 0;
+
+      // Timer state
+      let timerTotalSec = 25 * 60;
+      let timerRemainSec = 25 * 60;
+      let timerInterval = null;
+      let timerRunning = false;
+
+      function loadBooks() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) { const p = JSON.parse(raw); if (Array.isArray(p) && p.length > 0) return p; }
+        } catch (e) {}
+        return JSON.parse(JSON.stringify(INITIAL_BOOKS));
+      }
+      function saveBooks() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(books)); } catch (e) {} }
+
+      function getBookPlan(book) {
+        if (!book.plan) book.plan = { mode: 'speed', dailyTargetPages: 25, dailyTargetMinutes: 25, templateType: 'classic' };
+        return book.plan;
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        document.getElementById('toastMsg').textContent = msg;
+        toast.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.add('hidden'), 2400);
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      function syncScrollLock() {
+        const anyOpen = [...document.querySelectorAll('[data-modal]')].some(m => !m.classList.contains('hidden'));
+        document.body.style.overflow = anyOpen ? 'hidden' : '';
+      }
+      function openModal(el) { el.classList.remove('hidden'); syncScrollLock(); }
+      function closeModal(el) { el.classList.add('hidden'); syncScrollLock(); }
+      document.querySelectorAll('[data-modal]').forEach(m => {
+        m.addEventListener('click', e => { if (e.target === m) closeModal(m); });
+      });
+      document.addEventListener('keydown', e => {
+        if (e.key !== 'Escape') return;
+        const open = [...document.querySelectorAll('[data-modal]')].filter(m => !m.classList.contains('hidden'));
+        if (open.length) closeModal(open[open.length - 1]);
+      });
+
+      // ===== AI 코치 피드백 (Gemini API + 로컬 폴백) =====
+      async function requestAiFeedback(book, memoText) {
+        const apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+
+        if (apiKey) {
+          const prompt = `너는 따뜻하고 통찰력 있는 한국어 독서 코치야.
+사용자가 "${book.title}" (${book.author}, ${book.currentPage}p)를 읽고 아래 메모를 적었어.
+---
+${memoText}
+---
+반드시 아래 JSON 형식으로만 답해줘:
+{
+  "refined": "거친 메모를 개조식(• 기호)으로 깔끔하게 다듬은 본문",
+  "comment": "사용자의 생각과 경험에 대한 공감 및 통찰 코멘트 (2~3문장)",
+  "keywords": ["#키워드1", "#키워드2", "#키워드3"],
+  "followUp": "생각을 확장할 수 있는 짧은 질문 1개"
+}`;
+          try {
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: { responseMimeType: 'application/json', temperature: 0.7 }
+              })
+            });
+            if (res.ok) {
+              const data = await res.json();
+              const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+              const parsed = JSON.parse(rawText);
+              if (parsed && parsed.refined) return parsed;
+            }
+          } catch (e) {}
+        }
+
+        // API 키가 없거나 실패했을 때의 로컬 스마트 정리 모드
+        const lines = memoText.split('\n').map(l => l.trim()).filter(Boolean);
+        const tagMatches = memoText.match(/#[가-힣a-zA-Z0-9_]+/g) || [];
+        const defaultTags = [`#${book.title.replace(/\s+/g, '')}`, '#독서기록', '#생각정리'];
+        const keywords = [...new Set([...tagMatches, ...defaultTags])].slice(0, 4);
+        const refined = lines.map(l => l.startsWith('-') || l.startsWith('•') ? l.replace(/^-/, '•') : `• ${l}`).join('\n');
+        return {
+          refined,
+          comment: '책의 내용을 눈으로만 넘기지 않고 나만의 언어로 기록하신 점이 정말 좋습니다. (상단 "✨ AI 설정"에 Gemini API 키를 넣으면 실제 AI의 깊은 피드백을 받을 수 있어요.)',
+          keywords,
+          followUp: '이 내용에서 오늘 당장 내 일이나 일상에 적용해 볼 수 있는 한 가지는 무엇일까요?'
+        };
+      }
+
+      // ===== 옵시디언(Markdown) 변환 =====
+      function bookToMarkdown(book) {
+        const plan = getBookPlan(book);
+        const pct = getPercent(book);
+        const allTags = new Set(['독서노트']);
+        (book.memos || []).forEach(m => {
+          (m.aiFeedback?.keywords || []).forEach(k => allTags.add(k.replace(/^#/, '')));
+        });
+        const yaml = [
+          '---',
+          `title: "${(book.title || '').replace(/"/g, '\\"')}"`,
+          `author: "${(book.author || '').replace(/"/g, '\\"')}"`,
+          `publisher: "${(book.publisher || '').replace(/"/g, '\\"')}"`,
+          `isbn: "${book.isbn || ''}"`,
+          `progress: "${book.currentPage}/${book.totalPages}p (${pct}%)"`,
+          `status: "${book.status}"`,
+          `course: "${plan.mode === 'deep' ? `사색·정리 코스 (${plan.dailyTargetMinutes}분/일)` : `속도·완독 코스 (${plan.dailyTargetPages}p/일)`}"`,
+          `tags: [${[...allTags].map(t => `"${t}"`).join(', ')}]`,
+          '---'
+        ].join('\n');
+
+        const memoSections = (book.memos || []).map(m => {
+          const head = `### ${m.page}p 지점 (${m.date}${m.durationMin ? ` · ${m.durationMin}분 집중` : ''})`;
+          const body = m.text;
+          const ai = m.aiFeedback ? `\n\n> **✨ AI 코치 피드백**\n> ${String(m.aiFeedback.refined || '').replace(/\n/g, '\n> ')}\n>\n> *${m.aiFeedback.comment || ''}*\n> ${(m.aiFeedback.keywords || []).join(' ')}\n> **질문:** ${m.aiFeedback.followUp || ''}` : '';
+          return `${head}\n\n${body}${ai}`;
+        }).join('\n\n---\n\n');
+
+        return `${yaml}\n\n# ${book.title}\n\n> ${book.description || ''}\n\n## 독서 메모\n\n${memoSections || '_아직 남긴 메모가 없습니다._'}\n`;
+      }
+
+      function allBooksToMarkdown() {
+        return books.map(b => bookToMarkdown(b)).join('\n\n====================================\n\n');
+      }
+
+      function downloadTextFile(filename, content, mime = 'text/markdown;charset=utf-8') {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+
+      async function copyText(text, successMsg) {
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(successMsg);
+        } catch (e) {
+          showToast('자동 복사에 실패했어요. 파일 저장을 이용해 주세요.');
+        }
+      }
+
+      // ===== 탭 / 요약 / 렌더링 =====
+      function updateTabsAndSummary() {
+        const c = {
+          all: books.length,
+          completed: books.filter(b => b.status === 'completed').length,
+          reading: books.filter(b => b.status === 'reading').length,
+          want: books.filter(b => b.status === 'want').length
+        };
+        const labels = {
+          all: `전체 (${c.all})`,
+          reading: `읽고 있는 책 (${c.reading})`,
+          completed: `읽은 책 (${c.completed})`,
+          want: `읽고 싶은 책 (${c.want})`,
+          calendar: '독서 캘린더'
+        };
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const tab = btn.dataset.tab;
+          btn.textContent = labels[tab];
+          btn.setAttribute('aria-pressed', tab === activeTab ? 'true' : 'false');
+          btn.className = tab === activeTab
+            ? 'tab-btn whitespace-nowrap px-3 py-3 text-sm font-semibold border-b-2 border-[#5ce0b8] text-white transition'
+            : 'tab-btn whitespace-nowrap px-3 py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-300 transition';
+        });
+        const total = books.reduce((s, b) => s + (Number(b.currentPage) || 0), 0);
+        document.getElementById('summaryStats').textContent = `총 ${books.length}권 · 누적 ${total.toLocaleString()}p 읽음`;
+      }
+
+      function getPercent(book) {
+        if (!book.totalPages || book.totalPages <= 0) return 0;
+        return Math.min(100, Math.round((book.currentPage / book.totalPages) * 100));
+      }
+
+      function previewSlider(card, book, value) {
+        const max = Math.max(1, Number(book.totalPages) || 1);
+        const v = Math.max(0, Math.min(max, Number(value) || 0));
+        const pct = Math.min(100, Math.round((v / max) * 100));
+        const slider = card.querySelector('.book-slider');
+        if (slider) slider.style.background = `linear-gradient(to right, #5ce0b8 ${pct}%, #272c30 ${pct}%)`;
+        const pctEl = card.querySelector('.book-pct');
+        if (pctEl) pctEl.textContent = `${pct}%`;
+        const pageBtn = card.querySelector('.book-page-btn');
+        if (pageBtn) pageBtn.textContent = `${v} / ${max}p`;
+      }
+
+      function updateBookPage(bookId, newPage, silent) {
+        const book = books.find(b => b.id === bookId);
+        if (!book) return;
+        const max = Math.max(1, Number(book.totalPages) || 1);
+        const clamped = Math.max(0, Math.min(max, Math.round(Number(newPage) || 0)));
+        const prevStatus = book.status;
+        const pageDelta = clamped - (Number(book.currentPage) || 0);
+        book.currentPage = clamped;
+
+        if (pageDelta !== 0) {
+          const k = getDateKey(0);
+          dailyLogs[k] = Math.max(0, (Number(dailyLogs[k]) || 0) + pageDelta);
+          if (pageDelta > 0) {
+            dailyBooks[k] = book.id;
+            saveDailyBooks();
+          }
+          saveDailyLogs();
+          renderGoalAndHeatmap();
+          upsertReadingLogToDb(k, dailyLogs[k], dailyBooks[k] || book.id);
+        }
+
+        if (clamped >= max) {
+          book.status = 'completed';
+          if (prevStatus !== 'completed' && !silent) showToast(`"${book.title}" 완독! 읽은 책으로 이동했어요`);
+        } else if (clamped > 0 && book.status === 'want') {
+          book.status = 'reading';
+          if (!book.startDate) book.startDate = getTodayStr();
+        } else if (book.status === 'completed' && clamped < max) {
+          book.status = 'reading';
+        }
+
+        saveBooks();
+        upsertBookToDb(book);
+        updateTabsAndSummary();
+
+        const card = document.querySelector(`[data-book-card="${bookId}"]`);
+        const stay = activeTab === 'all' || activeTab === book.status;
+        if (!card || !stay || book.status !== prevStatus) { renderView(); return; }
+        previewSlider(card, book, clamped);
+        const slider = card.querySelector('.book-slider');
+        if (slider) slider.value = clamped;
+      }
+
+      function statusMeta(status) {
+        if (status === 'completed') return ['완독', 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25'];
+        if (status === 'reading') return ['읽는 중', 'bg-[#5ce0b8]/10 text-[#5ce0b8] border-[#5ce0b8]/20'];
+        return ['읽고 싶음', 'bg-gray-700/30 text-gray-400 border-gray-600/30'];
+      }
+
+      function renderView() {
+        updateTabsAndSummary();
+        const bookListEl = document.getElementById('bookList');
+        const calendarEl = document.getElementById('calendarView');
+        const goalSection = document.getElementById('goalSection');
+
+        if (activeTab === 'calendar') {
+          bookListEl.classList.add('hidden');
+          goalSection.classList.add('hidden');
+          calendarEl.classList.remove('hidden');
+          renderCalendarView();
+          return;
+        }
+
+        calendarEl.classList.add('hidden');
+        goalSection.classList.remove('hidden');
+        bookListEl.classList.remove('hidden');
+        renderBooks();
+      }
+
+      function renderCalendarView() {
+        const container = document.getElementById('calendarView');
+        const base = new Date();
+        const target = new Date(base.getFullYear(), base.getMonth() + calendarMonthOffset, 1);
+        const year = target.getFullYear();
+        const month = target.getMonth();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const firstDay = target.getDay();
+        const ymPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+
+        let readDaysCount = 0;
+        const dayCells = [];
+        for (let i = 0; i < firstDay; i++) dayCells.push('<div></div>');
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dateKey = `${ymPrefix}-${String(day).padStart(2, '0')}`;
+          const bookId = dailyBooks[dateKey];
+          const book = bookId ? books.find(b => b.id === bookId) : null;
+          const showBook = book && (calendarFilter === 'all' || book.status === 'completed');
+          if (showBook || (Number(dailyLogs[dateKey]) || 0) > 0) readDaysCount++;
+
+          if (showBook) {
+            dayCells.push(`
+              <button type="button" data-open-detail="${escapeHtml(book.id)}" class="flex flex-col items-center gap-1 group">
+                <div class="w-full aspect-[3/4] rounded-md p-1 flex flex-col justify-between text-left border border-white/15 shadow-sm group-hover:ring-1 group-hover:ring-[#5ce0b8] transition overflow-hidden" style="background: ${escapeHtml(book.coverBg)}">
+                  <span class="text-[8px] font-bold text-white/95 leading-tight line-clamp-2">${escapeHtml(book.title)}</span>
+                </div>
+                <span class="text-[11px] font-semibold text-white">${day}</span>
+              </button>`);
+          } else {
+            dayCells.push(`
+              <div class="flex flex-col items-center gap-1">
+                <div class="w-full aspect-[3/4] rounded-md bg-[#15181a] border border-[#22272b]"></div>
+                <span class="text-[11px] text-gray-500">${day}</span>
+              </div>`);
+          }
+        }
+
+        const monthPct = Math.min(100, Math.round((readDaysCount / daysInMonth) * 100));
+        const ringRadius = 46;
+        const ringCirc = 2 * Math.PI * ringRadius;
+        const ringOffset = ringCirc * (1 - monthPct / 100);
+        const readingCount = books.filter(b => b.status === 'reading').length;
+        const completedCount = books.filter(b => b.status === 'completed').length;
+        const memoCount = books.reduce((s, b) => s + ((b.memos && b.memos.length) || 0), 0);
+
+        container.innerHTML = `
+          <div class="flex items-center gap-2">
+            <button type="button" data-cal-filter="all" class="text-xs px-3 py-1.5 rounded-full border transition ${calendarFilter === 'all' ? 'border-[#5ce0b8] text-[#5ce0b8] bg-[#5ce0b8]/10 font-semibold' : 'border-[#272c30] text-gray-400'}">✓ 전체 보기</button>
+            <button type="button" data-cal-filter="completed" class="text-xs px-3 py-1.5 rounded-full border transition ${calendarFilter === 'completed' ? 'border-[#5ce0b8] text-[#5ce0b8] bg-[#5ce0b8]/10 font-semibold' : 'border-[#272c30] text-gray-400'}">완독 보기</button>
+          </div>
+          <div class="flex items-center justify-between px-4 py-1">
+            <button type="button" id="calPrevBtn" class="p-2 text-gray-400 hover:text-white rounded-lg hover:bg-[#1e2226] transition">◀</button>
+            <span class="text-base font-bold text-white">${year}.${String(month + 1).padStart(2, '0')}</span>
+            <button type="button" id="calNextBtn" class="p-2 text-gray-400 hover:text-white rounded-lg hover:bg-[#1e2226] transition">▶</button>
+          </div>
+          <div class="grid grid-cols-7 gap-2 text-center text-[11px] text-gray-500 pb-1">
+            <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+          </div>
+          <div class="grid grid-cols-7 gap-2">${dayCells.join('')}</div>
+          <div class="bg-[#15181a] border border-[#24292d] rounded-2xl p-5 space-y-4">
+            <div class="flex flex-col items-center justify-center relative">
+              <svg class="w-32 h-32 -rotate-90" viewBox="0 0 112 112">
+                <circle cx="56" cy="56" r="${ringRadius}" fill="none" stroke="#24292d" stroke-width="10" />
+                <circle cx="56" cy="56" r="${ringRadius}" fill="none" stroke="#5ce0b8" stroke-width="10" stroke-linecap="round" stroke-dasharray="${ringCirc.toFixed(2)}" stroke-dashoffset="${ringOffset.toFixed(2)}" />
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span class="text-2xl font-bold text-[#5ce0b8]">${readDaysCount}</span>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#5ce0b8]/20 text-[#5ce0b8] font-semibold">days</span>
+              </div>
+            </div>
+            <div class="bg-[#1e2226] rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs">
+              <span class="text-gray-300">이번달 <strong class="text-white">${monthPct}%</strong> 독서 중이에요</span>
+              <span class="text-gray-400">${readDaysCount} / ${daysInMonth}</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5 text-center">
+              <div class="bg-[#1e2226] rounded-xl py-3"><div class="text-[11px] text-gray-400">읽는 중 (권)</div><div class="text-lg font-bold text-white mt-1">${readingCount}</div></div>
+              <div class="bg-[#1e2226] rounded-xl py-3"><div class="text-[11px] text-gray-400">완독 (권)</div><div class="text-lg font-bold text-white mt-1">${completedCount}</div></div>
+              <div class="bg-[#1e2226] rounded-xl py-3"><div class="text-[11px] text-gray-400">메모 (개)</div><div class="text-lg font-bold text-white mt-1">${memoCount}</div></div>
+            </div>
+          </div>`;
+
+        document.getElementById('calPrevBtn').addEventListener('click', () => { calendarMonthOffset--; renderCalendarView(); });
+        document.getElementById('calNextBtn').addEventListener('click', () => { calendarMonthOffset++; renderCalendarView(); });
+        container.querySelectorAll('[data-cal-filter]').forEach(btn => {
+          btn.addEventListener('click', () => { calendarFilter = btn.dataset.calFilter; renderCalendarView(); });
+        });
+        container.querySelectorAll('[data-open-detail]').forEach(btn => {
+          btn.addEventListener('click', () => openDetailModal(btn.dataset.openDetail));
+        });
+      }
+
+      function renderBooks() {
+        const container = document.getElementById('bookList');
+        const q = shelfSearchQuery.trim().toLowerCase();
+        const filtered = books.filter(b =>
+          (activeTab === 'all' || b.status === activeTab) &&
+          (!q || b.title.toLowerCase().includes(q) || (b.author || '').toLowerCase().includes(q))
+        );
+
+        if (filtered.length === 0) {
+          container.innerHTML = `
+            <div class="py-16 text-center space-y-2">
+              <p class="text-sm text-gray-400">해당하는 책이 없습니다.</p>
+              <button type="button" data-empty-add="true" class="text-xs px-3.5 py-2 rounded-xl bg-[#1e2226] text-[#5ce0b8] border border-[#272c30] hover:border-[#5ce0b8]/50 transition">+ 새 책 추가하기</button>
+            </div>`;
+          return;
+        }
+
+        container.innerHTML = filtered.map(book => {
+          const pct = getPercent(book);
+          const plan = getBookPlan(book);
+          const [statusLabel, statusClass] = statusMeta(book.status);
+          const id = escapeHtml(book.id);
+          const btn = 'px-3 py-2 rounded-lg bg-[#1e2226] hover:bg-[#2a3036] active:scale-95 text-xs font-medium text-gray-200 transition';
+          const courseBadge = plan.mode === 'deep'
+            ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/25">🧠 사색·${plan.dailyTargetMinutes}분</span>`
+            : `<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/25">⚡ 속도·${plan.dailyTargetPages}p</span>`;
+          return `
+            <article data-book-card="${id}" class="bg-[#15181a] border border-[#24292d] rounded-2xl p-3.5 transition hover:border-[#343b41]">
+              <div class="flex gap-3.5">
+                <button type="button" data-open-detail="${id}" class="shrink-0 w-[68px] h-[98px] rounded-xl overflow-hidden shadow-lg relative text-left p-2 flex flex-col justify-between border border-white/10" style="background: ${escapeHtml(book.coverBg || 'linear-gradient(145deg, #27272a, #18181b)')}">
+                  <div class="absolute inset-y-0 left-0 w-1.5 bg-black/25"></div>
+                  <span class="text-[10px] font-bold leading-tight text-white/95 line-clamp-3 pl-1">${escapeHtml(book.title)}</span>
+                  <span class="text-[9px] text-white/70 truncate pl-1">${escapeHtml(book.author)}</span>
+                </button>
+                <div class="flex-1 min-w-0 flex flex-col justify-between">
+                  <div>
+                    <div class="flex items-start justify-between gap-2">
+                      <button type="button" data-open-detail="${id}" class="text-left text-[15px] font-bold text-white hover:text-[#5ce0b8] transition truncate">${escapeHtml(book.title)}</button>
+                      <span class="book-status-badge shrink-0 text-[10px] font-medium px-2 py-0.5 rounded-full border ${statusClass}">${statusLabel}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-1 text-xs text-gray-400 mt-1">
+                      <span class="truncate">${escapeHtml(book.author)}</span>
+                      ${courseBadge}
+                    </div>
+                  </div>
+                  <div class="mt-2.5 space-y-1.5">
+                    <input type="range" min="0" max="${book.totalPages}" value="${book.currentPage}" data-slider-id="${id}" class="book-slider" style="background: linear-gradient(to right, #5ce0b8 ${pct}%, #272c30 ${pct}%);" />
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="book-pct font-semibold text-[#5ce0b8]">${pct}%</span>
+                      <button type="button" data-direct-page="${id}" class="book-page-btn text-gray-300 hover:text-white font-medium px-1.5 py-1 rounded-md hover:bg-[#272c30] transition">${book.currentPage} / ${book.totalPages}p</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="mt-3 pt-2.5 border-t border-[#22272b] flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-delta-id="${id}" data-delta="-10" class="${btn} text-gray-300">-10p</button>
+                  <button type="button" data-delta-id="${id}" data-delta="1" class="${btn}">+1p</button>
+                  <button type="button" data-delta-id="${id}" data-delta="10" class="px-3.5 py-2 rounded-lg bg-[#5ce0b8]/15 hover:bg-[#5ce0b8]/25 active:scale-95 text-xs font-semibold text-[#5ce0b8] border border-[#5ce0b8]/30 transition">+10p</button>
+                  <button type="button" data-delta-id="${id}" data-delta="30" class="${btn}">+30p</button>
+                </div>
+                <button type="button" data-open-detail="${id}" class="text-xs text-[#5ce0b8] hover:text-white px-2 py-2 rounded-lg hover:bg-[#1e2226] transition whitespace-nowrap">코치·메모 ›</button>
+              </div>
+            </article>`;
+        }).join('');
+      }
+
+      const bookListEl = document.getElementById('bookList');
+      bookListEl.addEventListener('input', e => {
+        const slider = e.target.closest('.book-slider');
+        if (!slider) return;
+        const book = books.find(b => b.id === slider.dataset.sliderId);
+        const card = slider.closest('[data-book-card]');
+        if (book && card) previewSlider(card, book, slider.value);
+      });
+      bookListEl.addEventListener('change', e => {
+        const slider = e.target.closest('.book-slider');
+        if (slider) updateBookPage(slider.dataset.sliderId, slider.value, false);
+      });
+      bookListEl.addEventListener('click', e => {
+        const deltaBtn = e.target.closest('[data-delta-id]');
+        if (deltaBtn) {
+          const id = deltaBtn.dataset.deltaId;
+          const delta = Number(deltaBtn.dataset.delta);
+          const book = books.find(b => b.id === id);
+          if (book) {
+            const before = book.currentPage;
+            updateBookPage(id, before + delta, false);
+            const moved = book.currentPage - before;
+            if (moved !== 0 && book.currentPage < book.totalPages) showToast(`${moved > 0 ? '+' : ''}${moved}p 반영 (${book.currentPage}p)`);
+          }
+          return;
+        }
+        const directBtn = e.target.closest('[data-direct-page]');
+        if (directBtn) { openDirectPageModal(directBtn.dataset.directPage); return; }
+        const detailBtn = e.target.closest('[data-open-detail]');
+        if (detailBtn) { openDetailModal(detailBtn.dataset.openDetail); return; }
+        if (e.target.closest('[data-empty-add]')) openAddModal();
+      });
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => { activeTab = btn.dataset.tab; renderView(); });
+      });
+
+      // Shelf search
+      const shelfSearchWrap = document.getElementById('shelfSearchWrap');
+      const shelfSearchInput = document.getElementById('shelfSearchInput');
+      const clearShelfSearchBtn = document.getElementById('clearShelfSearchBtn');
+      document.getElementById('toggleSearchBtn').addEventListener('click', () => {
+        shelfSearchWrap.classList.toggle('hidden');
+        if (!shelfSearchWrap.classList.contains('hidden')) shelfSearchInput.focus();
+        else { shelfSearchQuery = ''; shelfSearchInput.value = ''; clearShelfSearchBtn.classList.add('hidden'); renderView(); }
+      });
+      shelfSearchInput.addEventListener('input', e => {
+        shelfSearchQuery = e.target.value;
+        clearShelfSearchBtn.classList.toggle('hidden', !shelfSearchQuery);
+        if (activeTab === 'calendar') activeTab = 'all';
+        renderView();
+      });
+      clearShelfSearchBtn.addEventListener('click', () => {
+        shelfSearchQuery = ''; shelfSearchInput.value = '';
+        clearShelfSearchBtn.classList.add('hidden'); renderView();
+      });
+
+      // Direct page modal
+      const pageInputModal = document.getElementById('pageInputModal');
+      const directPageInput = document.getElementById('directPageInput');
+      function openDirectPageModal(bookId) {
+        const book = books.find(b => b.id === bookId);
+        if (!book) return;
+        directPageBookId = bookId;
+        document.getElementById('directPageBookTitle').textContent = book.title;
+        document.getElementById('directPageMax').textContent = `/ ${book.totalPages}p`;
+        directPageInput.max = book.totalPages;
+        directPageInput.value = book.currentPage;
+        openModal(pageInputModal);
+        setTimeout(() => { directPageInput.focus(); directPageInput.select(); }, 50);
+      }
+      document.getElementById('cancelDirectPageBtn').addEventListener('click', () => closeModal(pageInputModal));
+      document.getElementById('directPageForm').addEventListener('submit', e => {
+        e.preventDefault();
+        if (directPageBookId && directPageInput.value.trim() !== '') {
+          updateBookPage(directPageBookId, directPageInput.value, false);
+          showToast('페이지를 업데이트했어요');
+        }
+        closeModal(pageInputModal);
+      });
+
+      // ===== Detail Modal (코스 설정 + 템플릿 + AI 코치 + 옵시디언 내보내기) =====
+      const detailModal = document.getElementById('detailModal');
+      const deleteConfirmBar = document.getElementById('deleteConfirmBar');
+      function openDetailModal(bookId) {
+        const book = books.find(b => b.id === bookId);
+        if (!book) return;
+        activeDetailBookId = bookId;
+        deleteConfirmBar.classList.add('hidden');
+        document.getElementById('detailModalTitle').textContent = book.title;
+        renderDetailBody(book);
+        openModal(detailModal);
+      }
+
+      function renderDetailBody(book) {
+        const pct = getPercent(book);
+        const plan = getBookPlan(book);
+        const memosHtml = (book.memos && book.memos.length > 0)
+          ? book.memos.map((m, idx) => {
+              const ai = m.aiFeedback;
+              const aiHtml = ai ? `
+                <div class="mt-2 pt-2 border-t border-[#5ce0b8]/20 space-y-1.5 bg-[#5ce0b8]/5 -mx-3 -mb-3 px-3 py-2.5 rounded-b-xl">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-semibold text-[#5ce0b8]">✨ 제미나이 코치 정리</span>
+                    <button type="button" data-copy-memo="${idx}" class="text-[10px] text-gray-400 hover:text-white">복사</button>
+                  </div>
+                  <p class="text-[11px] text-gray-200 whitespace-pre-line leading-relaxed">${escapeHtml(ai.refined || '')}</p>
+                  <p class="text-[11px] text-gray-300 leading-relaxed">${escapeHtml(ai.comment || '')}</p>
+                  ${ai.keywords && ai.keywords.length ? `<div class="flex flex-wrap gap-1 pt-0.5">${ai.keywords.map(k => `<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#1e2226] text-[#5ce0b8]">${escapeHtml(k)}</span>`).join('')}</div>` : ''}
+                  ${ai.followUp ? `<p class="text-[11px] text-amber-200/90 pt-0.5">💡 ${escapeHtml(ai.followUp)}</p>` : ''}
+                </div>` : '';
+              return `
+                <div class="bg-[#0b0d0e] border border-[#272c30] rounded-xl p-3 space-y-1 overflow-hidden">
+                  <div class="flex items-center justify-between text-[11px] text-gray-500">
+                    <span class="text-[#5ce0b8] font-medium">${escapeHtml(m.page)}p 지점${m.durationMin ? ` · ${escapeHtml(m.durationMin)}분 집중` : ''}</span>
+                    <div class="flex items-center gap-2">
+                      <span>${escapeHtml(m.date)}</span>
+                      <button type="button" data-delete-memo="${idx}" class="text-gray-600 hover:text-rose-400">삭제</button>
+                    </div>
+                  </div>
+                  <p class="text-xs text-gray-200 whitespace-pre-line leading-relaxed">${escapeHtml(m.text)}</p>
+                  ${aiHtml}
+                </div>`;
+            }).join('')
+          : '<p class="text-xs text-gray-500 py-2">아직 남긴 메모가 없습니다. 아래 템플릿으로 가볍게 시작해 보세요!</p>';
+
+        const remainPages = Math.max(0, book.totalPages - book.currentPage);
+        const etaDays = Math.ceil(remainPages / Math.max(1, plan.dailyTargetPages || 25));
+
+        document.getElementById('detailModalBody').innerHTML = `
+          <div class="flex gap-4">
+            <div class="shrink-0 w-20 h-28 rounded-xl p-2.5 flex flex-col justify-between border border-white/10 shadow-lg" style="background: ${escapeHtml(book.coverBg)}">
+              <span class="text-xs font-bold text-white leading-tight line-clamp-3">${escapeHtml(book.title)}</span>
+              <span class="text-[10px] text-white/75 truncate">${escapeHtml(book.author)}</span>
+            </div>
+            <div class="flex-1 min-w-0 space-y-1.5">
+              <div class="text-sm font-bold text-white">${escapeHtml(book.title)}</div>
+              <div class="text-xs text-gray-400">${escapeHtml(book.author)} · ${escapeHtml(book.publisher)}</div>
+              <div class="pt-1 flex items-center gap-2">
+                <div class="flex-1 h-2 bg-[#272c30] rounded-full overflow-hidden"><div class="h-full bg-[#5ce0b8]" style="width: ${pct}%"></div></div>
+                <span class="text-xs font-semibold text-[#5ce0b8]">${pct}%</span>
+              </div>
+              <div class="flex gap-1.5 pt-1">
+                <button type="button" id="copyBookMdBtn" class="text-[11px] px-2.5 py-1 rounded-lg bg-[#1e2226] text-gray-200 border border-[#272c30] hover:border-[#5ce0b8]/50 transition">📋 옵시디언 복사</button>
+                <button type="button" id="downloadBookMdBtn" class="text-[11px] px-2.5 py-1 rounded-lg bg-[#1e2226] text-[#5ce0b8] border border-[#272c30] hover:border-[#5ce0b8]/50 transition">⬇ .md 저장</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-[#0b0d0e] border border-[#272c30] rounded-2xl p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-white">🎯 독서 코스 설정</span>
+              <span class="text-[11px] text-gray-400">${plan.mode === 'deep' ? `하루 ${plan.dailyTargetMinutes}분 집중` : `하루 ${plan.dailyTargetPages}p · 약 ${etaDays}일 남음`}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" data-plan-mode="speed" class="py-1.5 rounded-xl text-xs font-semibold border transition ${plan.mode === 'speed' ? 'bg-sky-500/15 text-sky-300 border-sky-500/35' : 'bg-[#15181a] text-gray-400 border-[#272c30]'}">⚡ 속도·완독 코스</button>
+              <button type="button" data-plan-mode="deep" class="py-1.5 rounded-xl text-xs font-semibold border transition ${plan.mode === 'deep' ? 'bg-purple-500/15 text-purple-300 border-purple-500/35' : 'bg-[#15181a] text-gray-400 border-[#272c30]'}">🧠 사색·정리 코스</button>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <label class="text-gray-400 whitespace-nowrap">${plan.mode === 'deep' ? '하루 목표(분)' : '하루 목표(쪽)'}</label>
+              <input id="planTargetInput" type="number" min="5" max="300" value="${plan.mode === 'deep' ? plan.dailyTargetMinutes : plan.dailyTargetPages}" class="w-20 bg-[#15181a] border border-[#272c30] rounded-lg px-2 py-1 text-center text-white focus:outline-none focus:border-[#5ce0b8]" />
+              <button type="button" id="savePlanTargetBtn" class="px-3 py-1 rounded-lg bg-[#1e2226] text-[#5ce0b8] border border-[#272c30] font-semibold">적용</button>
+            </div>
+          </div>
+
+          <div class="space-y-2.5 pt-2 border-t border-[#272c30]">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold text-gray-300">독서 메모 (${book.currentPage}p 기준${pendingDurationMin ? ` · ⏱${pendingDurationMin}분 기록됨` : ''})</h3>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${Object.entries(NOTE_TEMPLATES).map(([key, tpl]) => `<button type="button" data-tpl="${key}" class="text-[11px] px-2.5 py-1 rounded-lg bg-[#1e2226] text-gray-300 border border-[#272c30] hover:border-[#5ce0b8]/50 hover:text-[#5ce0b8] transition">+ ${tpl.label}</button>`).join('')}
+            </div>
+            <form id="addMemoForm" class="space-y-2">
+              <textarea id="memoInput" rows="4" placeholder="템플릿을 누르거나, 떠오른 생각을 거칠게 적어보세요..." class="w-full bg-[#0b0d0e] border border-[#272c30] rounded-xl px-3 py-2.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#5ce0b8] leading-relaxed"></textarea>
+              <div class="flex gap-2">
+                <button type="submit" class="px-4 py-2 rounded-xl bg-[#1e2226] text-gray-200 text-xs font-semibold border border-[#272c30] hover:text-white transition">단순 저장</button>
+                <button type="button" id="saveWithAiBtn" class="flex-1 py-2 rounded-xl bg-[#5ce0b8] text-[#091511] text-xs font-bold hover:bg-[#4ad3a9] transition">✨ AI 코치와 정리 & 저장</button>
+              </div>
+            </form>
+            <div class="space-y-2.5 pt-1">${memosHtml}</div>
+          </div>`;
+
+        document.getElementById('copyBookMdBtn').addEventListener('click', () => copyText(bookToMarkdown(book), '옵시디언 마크다운으로 복사했어요!'));
+        document.getElementById('downloadBookMdBtn').addEventListener('click', () => {
+          downloadTextFile(`${book.title.replace(/[\\/:*?"<>|]/g, '_')}.md`, bookToMarkdown(book));
+          showToast('.md 파일을 저장했어요');
+        });
+
+        document.querySelectorAll('[data-plan-mode]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            plan.mode = btn.dataset.planMode;
+            saveBooks(); renderView(); renderDetailBody(book);
+          });
+        });
+        document.getElementById('savePlanTargetBtn').addEventListener('click', () => {
+          const v = Math.max(5, Math.min(300, Number(document.getElementById('planTargetInput').value) || 25));
+          if (plan.mode === 'deep') plan.dailyTargetMinutes = v;
+          else plan.dailyTargetPages = v;
+          saveBooks(); renderView(); renderDetailBody(book);
+          showToast('독서 코스를 업데이트했어요');
+        });
+
+        document.querySelectorAll('[data-tpl]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const ta = document.getElementById('memoInput');
+            ta.value = NOTE_TEMPLATES[btn.dataset.tpl].text;
+            ta.focus();
+          });
+        });
+
+        async function saveMemo(withAi) {
+          const input = document.getElementById('memoInput');
+          const text = input.value.trim();
+          if (!text) { showToast('메모 내용을 먼저 입력해 주세요'); return; }
+          const aiBtn = document.getElementById('saveWithAiBtn');
+          let aiFeedback = null;
+          if (withAi) {
+            aiBtn.disabled = true;
+            aiBtn.textContent = '✨ 제미나이 코치가 정리 중...';
+            aiFeedback = await requestAiFeedback(book, text);
+          }
+          book.memos = book.memos || [];
+          book.memos.unshift({
+            page: book.currentPage,
+            date: getTodayStr(),
+            ...(pendingDurationMin ? { durationMin: pendingDurationMin } : {}),
+            text,
+            ...(aiFeedback ? { aiFeedback } : {})
+          });
+          pendingDurationMin = 0;
+          saveBooks();
+          upsertBookToDb(book);
+          renderDetailBody(book);
+          showToast(withAi ? 'AI 코치 피드백과 함께 저장했어요!' : `${book.currentPage}p 메모를 저장했어요`);
+        }
+
+        document.getElementById('addMemoForm').addEventListener('submit', e => { e.preventDefault(); saveMemo(false); });
+        document.getElementById('saveWithAiBtn').addEventListener('click', () => saveMemo(true));
+
+        document.querySelectorAll('[data-delete-memo]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            book.memos.splice(Number(btn.dataset.deleteMemo), 1);
+            saveBooks(); upsertBookToDb(book); renderDetailBody(book);
+            showToast('메모를 삭제했어요');
+          });
+        });
+        document.querySelectorAll('[data-copy-memo]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const m = book.memos[Number(btn.dataset.copyMemo)];
+            if (m && m.aiFeedback) copyText(`${m.aiFeedback.refined}\n\n${m.aiFeedback.comment}\n${(m.aiFeedback.keywords || []).join(' ')}`, '코치 피드백을 복사했어요');
+          });
+        });
+      }
+
+      document.getElementById('closeDetailModalBtn').addEventListener('click', () => closeModal(detailModal));
+      document.getElementById('deleteBookBtn').addEventListener('click', () => deleteConfirmBar.classList.remove('hidden'));
+      document.getElementById('cancelDeleteBtn').addEventListener('click', () => deleteConfirmBar.classList.add('hidden'));
+      document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+        if (!activeDetailBookId) return;
+        const deletedId = activeDetailBookId;
+        books = books.filter(b => b.id !== deletedId);
+        saveBooks(); deleteBookFromDb(deletedId);
+        closeModal(detailModal); renderView();
+        showToast('서재에서 책을 삭제했어요');
+      });
+
+      // ===== Focus Timer =====
+      const timerModal = document.getElementById('timerModal');
+      const timerDisplay = document.getElementById('timerDisplay');
+      const timerStartPauseBtn = document.getElementById('timerStartPauseBtn');
+      const timerBookSelect = document.getElementById('timerBookSelect');
+
+      function updateTimerUI() {
+        const m = Math.floor(timerRemainSec / 60);
+        const s = timerRemainSec % 60;
+        timerDisplay.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+      function stopTimerInterval() {
+        clearInterval(timerInterval); timerInterval = null; timerRunning = false;
+        timerStartPauseBtn.textContent = '시작';
+      }
+      document.getElementById('openTimerModalBtn').addEventListener('click', () => {
+        const reading = books.filter(b => b.status === 'reading');
+        const list = reading.length ? reading : books;
+        timerBookSelect.innerHTML = list.map(b => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.title)} (${b.currentPage}p)</option>`).join('');
+        updateTimerUI();
+        openModal(timerModal);
+      });
+      document.getElementById('closeTimerModalBtn').addEventListener('click', () => { stopTimerInterval(); closeModal(timerModal); });
+      document.querySelectorAll('.timer-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          stopTimerInterval();
+          timerTotalSec = Number(btn.dataset.timerMin) * 60;
+          timerRemainSec = timerTotalSec;
+          updateTimerUI();
+        });
+      });
+      timerStartPauseBtn.addEventListener('click', () => {
+        if (timerRunning) { stopTimerInterval(); return; }
+        timerRunning = true; timerStartPauseBtn.textContent = '일시정지';
+        timerInterval = setInterval(() => {
+          if (timerRemainSec > 0) { timerRemainSec--; updateTimerUI(); }
+          else {
+            stopTimerInterval();
+            showToast('집중 시간이 끝났어요! 메모를 남겨보세요');
+          }
+        }, 1000);
+      });
+      document.getElementById('timerFinishBtn').addEventListener('click', () => {
+        const elapsedMin = Math.max(1, Math.round((timerTotalSec - timerRemainSec) / 60) || Math.round(timerTotalSec / 60));
+        const selectedId = timerBookSelect.value;
+        stopTimerInterval();
+        closeModal(timerModal);
+        pendingDurationMin = elapsedMin;
+        if (selectedId) openDetailModal(selectedId);
+      });
+
+      // ===== AI Settings =====
+      const aiSettingsModal = document.getElementById('aiSettingsModal');
+      document.getElementById('openAiSettingsBtn').addEventListener('click', () => {
+        document.getElementById('geminiKeyInput').value = localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+        openModal(aiSettingsModal);
+      });
+      document.getElementById('closeAiSettingsBtn').addEventListener('click', () => closeModal(aiSettingsModal));
+      document.getElementById('clearGeminiKeyBtn').addEventListener('click', () => {
+        localStorage.removeItem(GEMINI_KEY_STORAGE);
+        document.getElementById('geminiKeyInput').value = '';
+        showToast('API 키를 삭제했어요 (로컬 모드로 전환)');
+      });
+      document.getElementById('aiSettingsForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const k = document.getElementById('geminiKeyInput').value.trim();
+        if (k) { localStorage.setItem(GEMINI_KEY_STORAGE, k); showToast('Gemini API 키를 저장했어요!'); }
+        else { localStorage.removeItem(GEMINI_KEY_STORAGE); showToast('로컬 스마트 정리 모드로 유지합니다'); }
+        closeModal(aiSettingsModal);
+      });
+
+      // ===== Add Book Modal =====
+      const addBookModal = document.getElementById('addBookModal');
+      const apiSearchInput = document.getElementById('apiSearchInput');
+      const apiSearchResults = document.getElementById('apiSearchResults');
+      const confirmAddBookForm = document.getElementById('confirmAddBookForm');
+
+      function openAddModal() {
+        searchSeq++; apiSearchInput.value = '';
+        apiSearchResults.innerHTML = '<p class="text-xs text-gray-500 py-2">책 제목을 입력하고 검색을 누르면 책 정보를 불러옵니다.</p>';
+        confirmAddBookForm.classList.add('hidden'); apiSearchResults.classList.remove('hidden');
+        openModal(addBookModal);
+        setTimeout(() => apiSearchInput.focus(), 60);
+      }
+      document.getElementById('openAddModalBtn').addEventListener('click', openAddModal);
+      document.getElementById('closeAddModalBtn').addEventListener('click', () => closeModal(addBookModal));
+      document.querySelectorAll('.quick-query-btn').forEach(btn => {
+        btn.addEventListener('click', () => { apiSearchInput.value = btn.dataset.quickQuery; performBookSearch(btn.dataset.quickQuery); });
+      });
+      document.getElementById('bookSearchForm').addEventListener('submit', e => {
+        e.preventDefault(); const q = apiSearchInput.value.trim(); if (q) performBookSearch(q);
+      });
+      document.getElementById('backToSearchBtn').addEventListener('click', () => {
+        confirmAddBookForm.classList.add('hidden'); apiSearchResults.classList.remove('hidden');
+      });
+
+      const normTitle = s => String(s || '').toLowerCase().replace(/[\s()\[\]:·,.-]/g, '');
+      async function performBookSearch(query) {
+        const seq = ++searchSeq;
+        confirmAddBookForm.classList.add('hidden'); apiSearchResults.classList.remove('hidden');
+        apiSearchResults.innerHTML = '<p class="text-xs text-[#5ce0b8] py-3">도서 정보를 검색하는 중...</p>';
+        const qLower = query.toLowerCase();
+        const localMatches = KOREAN_BOOK_CATALOG.filter(it => it.title.toLowerCase().includes(qLower) || it.author.toLowerCase().includes(qLower));
+        let remoteMatches = [], remoteFailed = false;
+        const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 5000);
+        try {
+          const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=5&langRestrict=ko&printType=books`, { signal: ctrl.signal });
+          if (res.ok) {
+            const data = await res.json();
+            const palettes = ['linear-gradient(145deg, #1d4ed8 0%, #0f172a 100%)', 'linear-gradient(145deg, #0f766e 0%, #042f2e 100%)', 'linear-gradient(145deg, #6d28d9 0%, #1e1b4b 100%)'];
+            remoteMatches = (data.items || []).map((it, idx) => {
+              const info = it.volumeInfo || {};
+              const ids = info.industryIdentifiers || [];
+              const isbnObj = ids.find(x => x.type === 'ISBN_13') || ids[0];
+              return { title: info.title || query, author: Array.isArray(info.authors) ? info.authors.join(', ') : '저자 미상', publisher: info.publisher || '출판사 정보 없음', isbn: isbnObj ? isbnObj.identifier : '', totalPages: info.pageCount || 0, coverBg: palettes[idx % palettes.length], description: info.description || '' };
+            });
+          } else remoteFailed = true;
+        } catch (err) { remoteFailed = true; }
+        clearTimeout(timer);
+        if (seq !== searchSeq) return;
+        const localKeys = localMatches.map(l => normTitle(l.title));
+        const dedupedRemote = remoteMatches.filter(r => { const k = normTitle(r.title); return !localKeys.some(lk => lk.includes(k) || k.includes(lk)); });
+        const combined = [...localMatches, ...dedupedRemote].slice(0, 6);
+        if (combined.length === 0) {
+          apiSearchResults.innerHTML = `<div class="bg-[#0b0d0e] border border-[#272c30] rounded-xl p-3.5 text-center space-y-2"><p class="text-xs text-gray-400">"${escapeHtml(query)}" 검색 결과가 없어요.${remoteFailed ? ' (네트워크 확인)' : ''}</p><button id="manualFillBtn" type="button" class="text-xs px-3 py-2 rounded-lg bg-[#5ce0b8]/15 text-[#5ce0b8] font-semibold">직접 입력하기</button></div>`;
+          document.getElementById('manualFillBtn').addEventListener('click', () => fillAddForm({ title: query, author: '', publisher: '', isbn: '', totalPages: 0, coverBg: 'linear-gradient(145deg, #334155 0%, #0f172a 100%)', description: '' }));
+          return;
+        }
+        apiSearchResults.innerHTML = combined.map((item, index) => `<button type="button" data-pick-result="${index}" class="w-full text-left bg-[#0b0d0e] hover:bg-[#1a1e22] border border-[#272c30] hover:border-[#5ce0b8]/50 rounded-xl p-3 flex items-center justify-between gap-3 transition"><div class="min-w-0"><div class="text-sm font-semibold text-white truncate">${escapeHtml(item.title)}</div><div class="text-xs text-gray-400 truncate mt-0.5">${escapeHtml(item.author)} · ${escapeHtml(item.publisher)}</div></div><span class="shrink-0 text-xs font-semibold ${item.totalPages ? 'text-[#5ce0b8] bg-[#5ce0b8]/10' : 'text-amber-300 bg-amber-400/10'} px-2.5 py-1 rounded-lg">${item.totalPages ? item.totalPages + 'p' : '쪽수 입력'}</span></button>`).join('');
+        apiSearchResults.querySelectorAll('[data-pick-result]').forEach(btn => btn.addEventListener('click', () => fillAddForm(combined[Number(btn.dataset.pickResult)])));
+      }
+      function fillAddForm(item) {
+        document.getElementById('addTitle').value = item.title || '';
+        document.getElementById('addAuthor').value = item.author || '';
+        document.getElementById('addPublisher').value = item.publisher || '';
+        document.getElementById('addPages').value = item.totalPages || '';
+        document.getElementById('addIsbn').value = item.isbn || '';
+        document.getElementById('addDesc').value = item.description || '';
+        document.getElementById('addColor').value = item.coverBg || 'linear-gradient(145deg, #1b5e4a 0%, #0f2e25 100%)';
+        apiSearchResults.classList.add('hidden'); confirmAddBookForm.classList.remove('hidden');
+        if (!item.totalPages) document.getElementById('addPages').focus();
+      }
+      confirmAddBookForm.addEventListener('submit', e => {
+        e.preventDefault();
+        const title = document.getElementById('addTitle').value.trim();
+        const isbn = document.getElementById('addIsbn').value.trim();
+        const total = Math.max(1, Number(document.getElementById('addPages').value) || 1);
+        const status = document.getElementById('addStatus').value;
+        if (books.some(b => (isbn && b.isbn === isbn) || normTitle(b.title) === normTitle(title))) { showToast('이미 서재에 있는 책이에요'); return; }
+        const newBook = {
+          id: 'book-' + Date.now(), title,
+          author: document.getElementById('addAuthor').value.trim() || '저자 미상',
+          publisher: document.getElementById('addPublisher').value.trim() || '출판사 미상',
+          isbn, totalPages: total, currentPage: status === 'completed' ? total : 0,
+          startDate: status === 'want' ? '' : getTodayStr(), status,
+          coverBg: document.getElementById('addColor').value, description: document.getElementById('addDesc').value.trim(),
+          plan: { mode: 'speed', dailyTargetPages: 25, dailyTargetMinutes: 25, templateType: 'classic' },
+          memos: []
+        };
+        books.unshift(newBook); saveBooks(); upsertBookToDb(newBook);
+        closeModal(addBookModal); activeTab = status; renderView();
+        showToast(`"${newBook.title}" 책을 서재에 추가했어요`);
+      });
+
+      // Reset demo
+      const resetBtn = document.getElementById('resetDemoBtn');
+      resetBtn.addEventListener('click', () => {
+        if (!resetArmed) {
+          resetArmed = true; resetBtn.textContent = '한 번 더 누르면 초기화'; resetBtn.classList.add('text-rose-400');
+          clearTimeout(resetTimer); resetTimer = setTimeout(disarmReset, 3500); return;
+        }
+        disarmReset();
+        books = JSON.parse(JSON.stringify(INITIAL_BOOKS)); saveBooks();
+        dailyLogs = buildInitialLogs(); saveDailyLogs();
+        dailyBooks = buildInitialDailyBooks(); saveDailyBooks();
+        dailyGoal = 50; saveDailyGoal();
+        syncAllToDb(true); renderGoalAndHeatmap(); activeTab = 'all'; renderView();
+        showToast('초기 샘플 서재로 되돌렸어요');
+      });
+      function disarmReset() { resetArmed = false; clearTimeout(resetTimer); resetBtn.textContent = '샘플 초기화'; resetBtn.classList.remove('text-rose-400'); }
+
+      // Goal & Heatmap
+      function renderGoalAndHeatmap() {
+        const todayPages = Number(dailyLogs[getDateKey(0)]) || 0;
+        const goalPct = Math.min(100, Math.round((todayPages / Math.max(1, dailyGoal)) * 100));
+        document.getElementById('todayGoalText').textContent = `${todayPages} / ${dailyGoal}p (${goalPct}%)`;
+        document.getElementById('todayGoalBar').style.width = `${goalPct}%`;
+        let streak = 0;
+        for (let i = 0; i < 84; i++) {
+          if ((Number(dailyLogs[getDateKey(-i)]) || 0) > 0) streak++;
+          else if (i > 0) break;
+        }
+        document.getElementById('streakText').textContent = `연속 ${streak}일째`;
+        const first = new Date(); first.setDate(first.getDate() - 83);
+        const cells = Array.from({ length: first.getDay() }, () => '<div class="w-3 h-3"></div>');
+        for (let i = 83; i >= 0; i--) {
+          const k = getDateKey(-i); const p = Number(dailyLogs[k]) || 0;
+          let color = 'bg-[#1e2226]';
+          if (p >= dailyGoal) color = 'bg-[#5ce0b8]';
+          else if (p >= Math.ceil(dailyGoal * 0.5)) color = 'bg-[#34a886]';
+          else if (p > 0) color = 'bg-[#1d5e4b]';
+          cells.push(`<div title="${k}: ${p}p 읽음" class="w-3 h-3 rounded-[3px] ${color} ${i === 0 ? 'ring-1 ring-white/70' : ''} transition-colors"></div>`);
+        }
+        const grid = document.getElementById('heatmapGrid');
+        grid.innerHTML = cells.join(''); grid.scrollLeft = grid.scrollWidth;
+      }
+      document.getElementById('toggleHeatmapBtn').addEventListener('click', e => {
+        const wrap = document.getElementById('heatmapWrap');
+        wrap.classList.toggle('hidden');
+        e.currentTarget.textContent = wrap.classList.contains('hidden') ? '잔디 펼치기' : '잔디 접기';
+      });
+      const goalModal = document.getElementById('goalModal');
+      const goalInput = document.getElementById('goalInput');
+      document.getElementById('openGoalModalBtn').addEventListener('click', () => { goalInput.value = dailyGoal; openModal(goalModal); });
+      document.getElementById('cancelGoalBtn').addEventListener('click', () => closeModal(goalModal));
+      document.querySelectorAll('.goal-preset-btn').forEach(btn => btn.addEventListener('click', () => { goalInput.value = btn.dataset.goalPreset; }));
+      document.getElementById('goalForm').addEventListener('submit', e => {
+        e.preventDefault(); dailyGoal = Math.max(5, Math.min(1000, Number(goalInput.value) || 50));
+        saveDailyGoal(); upsertGoalToDb(dailyGoal); closeModal(goalModal); renderGoalAndHeatmap();
+        showToast(`하루 목표를 ${dailyGoal}p로 변경했어요`);
+      });
+
+      // ===== Backup & Obsidian Export Modal =====
+      const backupModal = document.getElementById('backupModal');
+      const backupText = document.getElementById('backupText');
+      const backupMsg = document.getElementById('backupMsg');
+      const importActions = document.getElementById('importActions');
+      let pendingImport = null;
+
+      function setBackupMsg(text, isErr) { backupMsg.textContent = text; backupMsg.className = 'text-xs ' + (isErr ? 'text-rose-400' : 'text-[#5ce0b8]'); }
+      function renderLastBackup() {
+        let t = ''; try { t = localStorage.getItem(LAST_BACKUP_KEY) || ''; } catch (e) {}
+        document.getElementById('lastBackupText').textContent = t ? `마지막 백업: ${t}` : '아직 백업한 적이 없어요';
+      }
+      function markBackupDone() {
+        const d = new Date();
+        try { localStorage.setItem(LAST_BACKUP_KEY, `${getTodayStr()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`); } catch (e) {}
+        renderLastBackup();
+      }
+      function buildBackup() { return JSON.stringify({ app: 'seojae', version: 2, exportedAt: new Date().toISOString(), books, dailyLogs, dailyBooks, dailyGoal }, null, 2); }
+      function sanitizeBackup(raw) {
+        let d; try { d = JSON.parse(raw); } catch (e) { return null; }
+        if (!d || d.app !== 'seojae' || !Array.isArray(d.books)) return null;
+        return { books: d.books, logs: d.dailyLogs || {}, dBooks: d.dailyBooks || {}, goal: Number(d.dailyGoal) >= 5 ? Number(d.dailyGoal) : 50 };
+      }
+      function stageImport(raw) {
+        pendingImport = null; importActions.classList.add('hidden');
+        const p = sanitizeBackup(raw);
+        if (!p || p.books.length === 0) { setBackupMsg('서재 백업 파일이 아니거나 내용이 손상되었어요.', true); return; }
+        pendingImport = p;
+        document.getElementById('importSummary').textContent = `책 ${p.books.length}권 · 독서 기록 ${Object.keys(p.logs).length}일`;
+        importActions.classList.remove('hidden'); setBackupMsg('', false);
+      }
+      function applyImport(mode) {
+        if (!pendingImport) return;
+        const p = pendingImport;
+        if (mode === 'replace') { books = p.books; dailyLogs = p.logs; dailyBooks = p.dBooks; dailyGoal = p.goal; }
+        else {
+          const have = new Set(books.map(b => b.id));
+          books = [...p.books.filter(b => !have.has(b.id)), ...books];
+          Object.keys(p.logs).forEach(k => { dailyLogs[k] = Math.max(Number(dailyLogs[k]) || 0, p.logs[k]); });
+          Object.keys(p.dBooks).forEach(k => { if (!dailyBooks[k]) dailyBooks[k] = p.dBooks[k]; });
+        }
+        saveBooks(); saveDailyLogs(); saveDailyBooks(); saveDailyGoal(); syncAllToDb(mode === 'replace');
+        pendingImport = null; importActions.classList.add('hidden'); backupText.value = '';
+        activeTab = 'all'; renderGoalAndHeatmap(); renderView(); closeModal(backupModal);
+        showToast(mode === 'replace' ? '백업으로 복원했어요' : '백업을 합쳤어요');
+      }
+
+      document.getElementById('openBackupBtn').addEventListener('click', () => { renderLastBackup(); setBackupMsg('', false); importActions.classList.add('hidden'); pendingImport = null; openModal(backupModal); });
+      document.getElementById('closeBackupBtn').addEventListener('click', () => closeModal(backupModal));
+      document.getElementById('exportAllMdBtn').addEventListener('click', () => {
+        downloadTextFile(`seojae-obsidian-${getDateKey(0)}.md`, allBooksToMarkdown());
+        setBackupMsg('전체 서재를 옵시디언용 .md 파일로 저장했어요!', false);
+      });
+      document.getElementById('copyAllMdBtn').addEventListener('click', () => {
+        copyText(allBooksToMarkdown(), '전체 서재 마크다운을 복사했어요!');
+      });
+      document.getElementById('exportFileBtn').addEventListener('click', () => {
+        downloadTextFile(`seojae-backup-${getDateKey(0)}.json`, buildBackup(), 'application/json');
+        markBackupDone(); setBackupMsg('JSON 백업 파일을 저장했어요.', false);
+      });
+      document.getElementById('exportCopyBtn').addEventListener('click', () => {
+        copyText(buildBackup(), '백업 텍스트를 복사했어요.'); markBackupDone();
+      });
+      document.getElementById('importFileInput').addEventListener('change', async e => {
+        const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+        try { stageImport(await f.text()); } catch (err) { setBackupMsg('파일을 읽지 못했어요.', true); }
+      });
+      document.getElementById('importTextBtn').addEventListener('click', () => {
+        if (!backupText.value.trim()) { setBackupMsg('붙여넣은 내용이 없어요.', true); return; }
+        stageImport(backupText.value);
+      });
+      document.getElementById('importMergeBtn').addEventListener('click', () => applyImport('merge'));
+      document.getElementById('importReplaceBtn').addEventListener('click', () => applyImport('replace'));
+
+      document.getElementById('dbStatusBadge').addEventListener('click', () => initSupabase(true));
+      document.getElementById('dbRetryBtn').addEventListener('click', () => initSupabase(true));
+      document.getElementById('dbDismissBtn').addEventListener('click', () => document.getElementById('dbNoticeBanner').classList.add('hidden'));
+
+      renderGoalAndHeatmap();
+      renderView();
+      initSupabase(false);
+    })();
+  </script>
+</body>
+</html>
