@@ -3,6 +3,11 @@
 All notable changes to **서재(Seojae)** are documented in this file.
 Versioning follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`).
 
+## [0.8.1] - 2026-12-26
+### Fixed
+- Google Books API 무인증 429 한도 초과 문제를 해결하기 위해 Supabase Edge Function(`search-books`) 프록시 연동 (API 키 서버 보관)
+- 한국어·글로벌 검색 자동 폴백(Google Books + Open Library) 및 검색 결과 하단 `직접 입력하기` 버튼 상시 제공
+
 ## [0.8.0] - 2026-12-26
 ### Added
 - Supabase Auth 정식 계정 로그인 모달 추가 (이메일·비밀번호 로그인/회원가입/비밀번호 재설정 + Google 소셜 로그인)
