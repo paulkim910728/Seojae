@@ -114,10 +114,10 @@
       <div class="flex items-center justify-between mb-3">
         <div class="flex items-center gap-2.5">
           <h1 class="text-xl font-bold tracking-tight text-[#0F2D37]">서재</h1>
-          <button id="openVersionBtn" type="button" title="버전 및 업데이트 이력 보기" class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#ECFEFF] text-[#0891B2] border border-[#A5F3FC] hover:bg-[#CFFAFE] transition">v0.7.0</button>
-          <button id="dbStatusBadge" type="button" title="눌러서 Supabase 다시 연결" class="flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#E8F8FB] text-[#284B57] border border-[#D8EEF3] hover:border-[#22D3EE] transition">
+          <button id="openVersionBtn" type="button" title="버전 및 업데이트 이력 보기" class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#ECFEFF] text-[#0891B2] border border-[#A5F3FC] hover:bg-[#CFFAFE] transition">v0.8.0</button>
+          <button id="dbStatusBadge" type="button" title="계정 로그인 및 클라우드 동기화" class="flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[#E8F8FB] text-[#284B57] border border-[#D8EEF3] hover:border-[#22D3EE] transition">
             <span id="dbStatusDot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-            <span id="dbStatusText">연결 확인 중</span>
+            <span id="dbStatusText">로그인</span>
           </button>
         </div>
         <div class="flex items-center gap-1.5">
@@ -605,6 +605,99 @@
   </div>
 
 
+  <!-- Auth / Account Modal (Supabase Email + Google OAuth) -->
+  <div id="authModal" data-modal class="fixed inset-0 z-50 hidden bg-[#0F2D37]/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div role="dialog" aria-modal="true" aria-label="계정 로그인 및 클라우드 동기화" class="w-full max-w-sm bg-white shadow-sm border border-[#D8EEF3] rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col animate-pop overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#D8EEF3] flex items-center justify-between">
+        <div>
+          <h2 id="authModalTitle" class="text-base font-bold text-[#0F2D37]">서재 클라우드 로그인</h2>
+          <p id="authModalSub" class="text-xs text-[#5A7B86] mt-0.5">계정으로 로그인하면 PC·모바일 서재가 실시간 동기화됩니다</p>
+        </div>
+        <button id="closeAuthModalBtn" type="button" aria-label="닫기" class="p-1.5 rounded-xl text-[#5A7B86] hover:text-[#083344] hover:bg-[#CFFAFE]">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <!-- Logged-out View -->
+        <div id="authSignedOutView" class="space-y-4">
+          <button id="googleLoginBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-[#F0FAFC] border border-[#D8EEF3] hover:border-[#22D3EE] text-[#0F2D37] text-sm font-semibold flex items-center justify-center gap-2.5 shadow-sm transition">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+            </svg>
+            <span>Google로 계속하기</span>
+          </button>
+
+          <div class="flex items-center gap-3 text-[11px] text-[#6E8E99]">
+            <div class="flex-1 h-px bg-[#D8EEF3]"></div>
+            <span>또는 이메일로 계속하기</span>
+            <div class="flex-1 h-px bg-[#D8EEF3]"></div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F0FAFC] border border-[#D8EEF3]">
+            <button id="authTabSignIn" type="button" class="py-1.5 rounded-lg text-xs font-bold bg-[#22D3EE] text-[#083344] transition">이메일 로그인</button>
+            <button id="authTabSignUp" type="button" class="py-1.5 rounded-lg text-xs font-semibold text-[#5A7B86] hover:text-[#0F2D37] transition">회원가입</button>
+          </div>
+
+          <form id="authEmailForm" class="space-y-3">
+            <div>
+              <label for="authEmailInput" class="block text-xs text-[#284B57] font-medium mb-1">이메일</label>
+              <input id="authEmailInput" type="email" required autocomplete="email" placeholder="you@example.com" class="w-full bg-[#F0FAFC] border border-[#D8EEF3] focus:border-[#0891B2] rounded-xl px-3 py-2.5 text-sm text-[#0F2D37] placeholder-[#7FA1AC] focus:outline-none" />
+            </div>
+            <div>
+              <label for="authPasswordInput" class="block text-xs text-[#284B57] font-medium mb-1">비밀번호</label>
+              <input id="authPasswordInput" type="password" required minlength="6" autocomplete="current-password" placeholder="6자 이상 입력" class="w-full bg-[#F0FAFC] border border-[#D8EEF3] focus:border-[#0891B2] rounded-xl px-3 py-2.5 text-sm text-[#0F2D37] placeholder-[#7FA1AC] focus:outline-none" />
+            </div>
+            <button id="authSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-[#22D3EE] text-[#083344] text-sm font-bold hover:bg-[#06B6D4] transition">로그인</button>
+          </form>
+
+          <div class="flex items-center justify-between text-[11px]">
+            <button id="authResetPwBtn" type="button" class="text-[#0891B2] hover:underline">비밀번호 재설정 메일</button>
+            <span class="text-[#6E8E99]">로그인 전에도 로컬 저장 사용 가능</span>
+          </div>
+          <p id="authErrorMsg" role="status" class="hidden text-xs rounded-xl px-3 py-2 border"></p>
+        </div>
+
+        <!-- Logged-in View -->
+        <div id="authSignedInView" class="hidden space-y-4">
+          <div class="bg-[#F0FAFC] border border-[#D8EEF3] rounded-2xl p-3.5 flex items-center gap-3">
+            <div id="authUserAvatar" class="w-10 h-10 rounded-full bg-[#22D3EE] text-[#083344] font-bold text-sm flex items-center justify-center shrink-0 overflow-hidden">U</div>
+            <div class="min-w-0 flex-1">
+              <div id="authUserEmail" class="text-sm font-bold text-[#0F2D37] truncate">user@example.com</div>
+              <div id="authUserMeta" class="text-[11px] text-[#5A7B86] mt-0.5">Supabase Auth · 클라우드 동기화 활성</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-[#F0FAFC] border border-[#DCF2F7] rounded-xl py-2.5">
+              <div class="text-[10px] text-[#5A7B86]">내 책</div>
+              <div id="authStatBooks" class="text-sm font-bold text-[#0F2D37] mt-0.5">0권</div>
+            </div>
+            <div class="bg-[#F0FAFC] border border-[#DCF2F7] rounded-xl py-2.5">
+              <div class="text-[10px] text-[#5A7B86]">내 메모</div>
+              <div id="authStatMemos" class="text-sm font-bold text-[#0F2D37] mt-0.5">0개</div>
+            </div>
+            <div class="bg-[#F0FAFC] border border-[#DCF2F7] rounded-xl py-2.5">
+              <div class="text-[10px] text-[#5A7B86]">일 목표</div>
+              <div id="authStatGoal" class="text-sm font-bold text-[#0891B2] mt-0.5">50p</div>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <button id="authSyncNowBtn" type="button" class="w-full py-2.5 rounded-xl bg-[#22D3EE] text-[#083344] text-xs font-bold hover:bg-[#06B6D4] transition">🔄 지금 클라우드에서 다시 동기화</button>
+            <button id="authUploadLocalBtn" type="button" class="w-full py-2.5 rounded-xl bg-[#E8F8FB] text-[#1E404D] text-xs font-semibold border border-[#D8EEF3] hover:border-[#22D3EE] transition">☁️ 현재 로컬 서재를 클라우드에 덮어쓰기</button>
+            <button id="authSignOutBtn" type="button" class="w-full py-2.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold hover:bg-rose-100 transition">로그아웃</button>
+          </div>
+          <p id="authSignedInMsg" role="status" class="hidden text-xs text-[#0891B2]"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
   <!-- Version & Changelog Modal -->
   <div id="versionModal" data-modal class="fixed inset-0 z-50 hidden bg-[#0F2D37]/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div role="dialog" aria-modal="true" aria-label="버전 및 업데이트 이력" class="w-full max-w-md bg-white shadow-sm border border-[#D8EEF3] rounded-t-3xl sm:rounded-3xl max-h-[85vh] flex flex-col animate-pop overflow-hidden">
@@ -612,9 +705,9 @@
         <div>
           <div class="flex items-center gap-2">
             <h2 class="text-base font-bold text-[#0F2D37]">버전 정보</h2>
-            <span id="versionModalBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#22D3EE] text-[#083344]">v0.7.0</span>
+            <span id="versionModalBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#22D3EE] text-[#083344]">v0.8.0</span>
           </div>
-          <p id="versionMetaText" class="text-xs text-[#5A7B86] mt-0.5">빌드 2026-12-26 · 스키마 v2</p>
+          <p id="versionMetaText" class="text-xs text-[#5A7B86] mt-0.5">빌드 2026-12-26 · 스키마 v3</p>
         </div>
         <button id="closeVersionBtn" type="button" aria-label="닫기" class="p-1.5 rounded-xl text-[#5A7B86] hover:text-[#083344] hover:bg-[#CFFAFE]">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
@@ -626,10 +719,11 @@
 
   <script>
     (function () {
-      const APP_VERSION = 'v0.7.0';
+      const APP_VERSION = 'v0.8.0';
       const APP_BUILD_DATE = '2026-12-26';
-      const SCHEMA_VERSION = 2;
+      const SCHEMA_VERSION = 3;
       const CHANGELOG = [
+        { version: 'v0.8.0', date: '2026-12-26', title: 'Supabase Auth 계정 로그인 & 정규화 DB 연동', items: ['이메일·비밀번호 로그인/회원가입/비밀번호 재설정 + Google 소셜 로그인 추가', '정규화 테이블(books · memos · reading_logs · user_settings) 및 계정별 RLS 보안 정책 적용', '최초 로그인 시 로컬 서재 데이터 자동 UUID 변환 및 클라우드 마이그레이션', '실시간 멀티기기 동기화 및 실제 오류 즉시 표시(가짜 초록불 제거)'] },
         { version: 'v0.7.0', date: '2026-12-26', title: '표지 이미지 · AI 독서 코치 · 독서 코스 통합', items: ['Google Books 표지 이미지(coverUrl) 검색·저장 및 카드·상세·캘린더·타이머 표시', 'AI 독서 코치(Gemini 2.5 Flash + 로컬 스마트 정리 폴백) 및 ✨ AI 설정 모달', '책별 독서 코스(⚡ 속도·완독 / 🧠 사색·정리) 및 메모 템플릿 3종(고전·에세이·실용)', '옵시디언(.md) 추출 시 AI 코치 피드백·해시태그·독서 코스 자동 반영'] },
         { version: 'v0.6.0', date: '2026-12-26', title: '앱 버전 관리 & 업데이트 이력', items: ['상단 버전 배지 및 업데이트 이력 모달 추가', 'JSON 백업·옵시디언 내보내기에 앱 버전 메타데이터 기록', 'Git 버전 관리용 CHANGELOG.md · VERSION · .gitignore 구성'] },
         { version: 'v0.5.0', date: '2026-12-22', title: '옵시디언(.md) 메모 추출', items: ['YAML 프론트매터 및 인용 콜아웃(> [!quote]) 자동 생성', '전체 서재 / 메모 있는 책 / 특정 책 1권 선택 및 미리보기', '.md 다운로드, 클립보드 복사, obsidian://new 앱 바로 열기'] },
@@ -657,31 +751,100 @@
         }
       };
 
-      // ===== Supabase 연동 설정 =====
+      // ===== Supabase Auth & 정규화 DB 연동 (v0.8.0) =====
       const SUPABASE_URL = 'https://gxhxeipekggkejkjhybr.supabase.co';
       const SUPABASE_KEY = 'sb_publishable_9O97mH5ths-PKXAD1ZXmRw_of1vd612';
       let sbClient = null;
+      let currentUser = null;
       let dbConnected = false;
       let dbChannel = null;
+      let realtimeRefreshTimer = null;
+      let authMode = 'signin'; // 'signin' | 'signup'
+
+      const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      function isValidUuid(val) {
+        return typeof val === 'string' && UUID_RE.test(val);
+      }
+      function generateUuid() {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+          return window.crypto.randomUUID();
+        }
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+          const r = (Math.random() * 16) | 0;
+          return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+        });
+      }
+      function toIsoDate(str) {
+        const s = String(str || '').trim().replace(/\./g, '-');
+        return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
+      }
+      function fromIsoDate(str) {
+        const s = String(str || '').trim();
+        return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.replace(/-/g, '.') : s;
+      }
+      function getAuthRedirectUrl() {
+        return window.location.origin + window.location.pathname;
+      }
+
+      function normalizeLocalIdsToUuid() {
+        let changed = false;
+        const idMap = new Map();
+        books.forEach(b => {
+          if (!isValidUuid(b.id)) {
+            const nextId = generateUuid();
+            idMap.set(b.id, nextId);
+            b.id = nextId;
+            changed = true;
+          }
+          if (Array.isArray(b.memos)) {
+            b.memos.forEach(m => {
+              if (!isValidUuid(m.id)) {
+                m.id = generateUuid();
+                changed = true;
+              }
+            });
+          }
+        });
+        if (idMap.size > 0) {
+          Object.keys(dailyBooks).forEach(k => {
+            if (idMap.has(dailyBooks[k])) {
+              dailyBooks[k] = idMap.get(dailyBooks[k]);
+              changed = true;
+            }
+          });
+          if (typeof focusBookId === 'string' && idMap.has(focusBookId)) {
+            focusBookId = idMap.get(focusBookId);
+          }
+          saveDailyBooks();
+        }
+        if (changed) saveBooks();
+      }
 
       function setDbStatus(mode, noticeText) {
         const dot = document.getElementById('dbStatusDot');
         const txt = document.getElementById('dbStatusText');
         const banner = document.getElementById('dbNoticeBanner');
         const noticeMsg = document.getElementById('dbNoticeMsg');
+        const retryBtn = document.getElementById('dbRetryBtn');
 
         if (mode === 'connected') {
           dbConnected = true;
           dot.className = 'w-1.5 h-1.5 rounded-full bg-[#22D3EE]';
-          txt.textContent = 'DB 동기화';
+          txt.textContent = '클라우드 동기화';
           banner.classList.add('hidden');
         } else if (mode === 'connecting') {
           dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse';
-          txt.textContent = '연결 중…';
-        } else {
+          txt.textContent = '동기화 중…';
+        } else if (mode === 'guest') {
           dbConnected = false;
           dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
-          txt.textContent = '로컬 저장';
+          txt.textContent = '로그인';
+          banner.classList.add('hidden');
+        } else {
+          dbConnected = false;
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-400';
+          txt.textContent = currentUser ? '동기화 오류' : '로컬 저장';
+          if (retryBtn) retryBtn.textContent = currentUser ? '다시 동기화' : '로그인';
           if (noticeText) {
             noticeMsg.textContent = noticeText;
             banner.classList.remove('hidden');
@@ -689,26 +852,61 @@
         }
       }
 
-      function bookToRow(b) {
+      function bookToRow(b, userId) {
+        const plan = getBookPlan(b);
         return {
-          id: b.id,
+          id: isValidUuid(b.id) ? b.id : generateUuid(),
+          user_id: userId,
           title: b.title,
           author: b.author || '저자 미상',
           publisher: b.publisher || '출판사 미상',
           isbn: b.isbn || '',
           total_pages: Math.max(1, Math.round(Number(b.totalPages) || 1)),
           current_page: Math.max(0, Math.round(Number(b.currentPage) || 0)),
-          start_date: b.startDate || '',
+          started_at: toIsoDate(b.startDate),
           status: ['reading', 'completed', 'want'].includes(b.status) ? b.status : 'reading',
           cover_bg: b.coverBg || '',
           cover_url: b.coverUrl || '',
           description: b.description || '',
-          memos: Array.isArray(b.memos) ? b.memos : [],
+          plan: {
+            mode: plan.mode === 'deep' ? 'deep' : 'speed',
+            dailyTargetPages: Math.max(5, Math.min(300, Number(plan.dailyTargetPages) || 25)),
+            dailyTargetMinutes: Math.max(5, Math.min(300, Number(plan.dailyTargetMinutes) || 25)),
+            templateType: ['classic', 'essay', 'action'].includes(plan.templateType) ? plan.templateType : 'classic'
+          },
+          deleted_at: null,
           updated_at: new Date().toISOString()
         };
       }
 
-      function rowToBook(r) {
+      function rowToMemo(r) {
+        return {
+          id: r.id,
+          page: Math.max(0, Number(r.page) || 0),
+          date: r.memo_date || (r.created_at ? fromIsoDate(String(r.created_at).slice(0, 10)) : getTodayStr()),
+          ...(r.duration_min != null && Number(r.duration_min) > 0 ? { durationMin: Number(r.duration_min) } : {}),
+          text: r.body || '',
+          ...(r.ai_feedback && typeof r.ai_feedback === 'object' ? { aiFeedback: r.ai_feedback } : {})
+        };
+      }
+
+      function memoToRow(m, bookId, userId) {
+        if (!isValidUuid(m.id)) m.id = generateUuid();
+        return {
+          id: m.id,
+          user_id: userId,
+          book_id: bookId,
+          page: Math.max(0, Math.round(Number(m.page) || 0)),
+          body: String(m.text || ''),
+          memo_date: String(m.date || getTodayStr()),
+          duration_min: m.durationMin ? Math.max(0, Math.round(Number(m.durationMin))) : null,
+          ai_feedback: m.aiFeedback && typeof m.aiFeedback === 'object' ? m.aiFeedback : null,
+          deleted_at: null,
+          updated_at: new Date().toISOString()
+        };
+      }
+
+      function rowToBook(r, memosList) {
         return {
           id: r.id,
           title: r.title,
@@ -717,60 +915,101 @@
           isbn: r.isbn || '',
           totalPages: Math.max(1, Number(r.total_pages) || 1),
           currentPage: Math.max(0, Number(r.current_page) || 0),
-          startDate: r.start_date || '',
+          startDate: fromIsoDate(r.started_at || ''),
           status: ['reading', 'completed', 'want'].includes(r.status) ? r.status : 'reading',
           coverBg: r.cover_bg || 'linear-gradient(145deg, #1b5e4a 0%, #0f2e25 100%)',
           coverUrl: r.cover_url || '',
           description: r.description || '',
-          memos: Array.isArray(r.memos) ? r.memos : [],
-          plan: r.plan || { mode: 'speed', dailyTargetPages: 25, dailyTargetMinutes: 25, templateType: 'classic' }
+          memos: Array.isArray(memosList) ? memosList : [],
+          plan: r.plan && typeof r.plan === 'object'
+            ? r.plan
+            : { mode: 'speed', dailyTargetPages: 25, dailyTargetMinutes: 25, templateType: 'classic' }
         };
       }
 
-      async function initSupabase(showFeedback) {
-        setDbStatus('connecting');
-        if (!window.supabase || typeof window.supabase.createClient !== 'function') {
-          setDbStatus('local', 'Supabase 라이브러리를 불러오지 못해 로컬 저장소(localStorage)로 동작 중입니다.');
+      function unsubscribeRealtime() {
+        clearTimeout(realtimeRefreshTimer);
+        if (sbClient && dbChannel) {
+          try { sbClient.removeChannel(dbChannel); } catch (e) {}
+        }
+        dbChannel = null;
+      }
+
+      function updateAuthModalUI() {
+        const outView = document.getElementById('authSignedOutView');
+        const inView = document.getElementById('authSignedInView');
+        const titleEl = document.getElementById('authModalTitle');
+        const subEl = document.getElementById('authModalSub');
+        if (!outView || !inView) return;
+
+        if (currentUser) {
+          outView.classList.add('hidden');
+          inView.classList.remove('hidden');
+          titleEl.textContent = '내 서재 계정';
+          subEl.textContent = dbConnected ? 'Supabase 클라우드 실시간 동기화 중' : '연결 상태를 확인해 주세요';
+
+          const email = currentUser.email || '로그인됨';
+          const provider = currentUser.app_metadata?.provider || 'email';
+          const avatarUrl = currentUser.user_metadata?.avatar_url || currentUser.user_metadata?.picture || '';
+          const avatarEl = document.getElementById('authUserAvatar');
+          if (avatarUrl) {
+            avatarEl.innerHTML = `<img src="${escapeHtml(avatarUrl)}" alt="" class="w-full h-full object-cover" referrerpolicy="no-referrer" />`;
+          } else {
+            avatarEl.textContent = email.slice(0, 1).toUpperCase();
+          }
+          document.getElementById('authUserEmail').textContent = email;
+          document.getElementById('authUserMeta').textContent = `${provider === 'google' ? 'Google 로그인' : '이메일 로그인'} · UID ${currentUser.id.slice(0, 8)}…`;
+
+          const memoTotal = books.reduce((s, b) => s + ((b.memos && b.memos.length) || 0), 0);
+          document.getElementById('authStatBooks').textContent = `${books.length}권`;
+          document.getElementById('authStatMemos').textContent = `${memoTotal}개`;
+          document.getElementById('authStatGoal').textContent = `${dailyGoal}p`;
+        } else {
+          inView.classList.add('hidden');
+          outView.classList.remove('hidden');
+          titleEl.textContent = '서재 클라우드 로그인';
+          subEl.textContent = '계정으로 로그인하면 PC·모바일 서재가 실시간 동기화됩니다';
+        }
+      }
+
+      async function loadCloudData(showFeedback) {
+        if (!sbClient || !currentUser) {
+          setDbStatus('guest');
+          updateAuthModalUI();
           return;
         }
+        setDbStatus('connecting');
         try {
-          if (!sbClient) {
-            sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-              auth: { persistSession: false, autoRefreshToken: false }
-            });
-          }
-
-          const [booksRes, logsRes, goalRes] = await Promise.all([
-            sbClient.from('books').select('*').order('created_at', { ascending: false }),
-            sbClient.from('reading_logs').select('*'),
-            sbClient.from('app_settings').select('*').eq('id', 1).maybeSingle()
+          const [booksRes, memosRes, logsRes, goalRes] = await Promise.all([
+            sbClient.from('books').select('*').eq('user_id', currentUser.id).is('deleted_at', null).order('created_at', { ascending: false }),
+            sbClient.from('memos').select('*').eq('user_id', currentUser.id).is('deleted_at', null).order('created_at', { ascending: false }),
+            sbClient.from('reading_logs').select('*').eq('user_id', currentUser.id),
+            sbClient.from('user_settings').select('*').eq('user_id', currentUser.id).maybeSingle()
           ]);
 
-          const err = booksRes.error || logsRes.error || goalRes.error;
+          const err = booksRes.error || memosRes.error || logsRes.error || goalRes.error;
           if (err) {
-            const msg = String(err.message || '');
-            const missingTable = /relation|schema cache|not find|PGRST205|42P01/i.test(msg + ' ' + (err.code || ''));
-            const detail = missingTable
-              ? 'Supabase SQL Editor에서 books, reading_logs, app_settings 테이블을 먼저 실행해 주세요. 지금은 로컬 저장소로 안전하게 동작 중입니다.'
-              : `Supabase 연결 실패 (${msg || '네트워크/권한 오류'}). 지금은 로컬 저장소로 동작 중입니다.`;
-            setDbStatus('local', detail);
-            if (showFeedback) showToast('테이블 생성 또는 연결을 확인해 주세요');
+            setDbStatus('error', `클라우드 불러오기 실패: ${err.message}`);
+            updateAuthModalUI();
+            if (showFeedback) showToast('클라우드 동기화에 실패했어요');
             return;
           }
 
-          setDbStatus('connected');
-
           if (Array.isArray(booksRes.data) && booksRes.data.length > 0) {
-            const localPlanMap = new Map(books.map(b => [b.id, b.plan]));
-            books = booksRes.data.map(r => {
-              const nb = rowToBook(r);
-              if (localPlanMap.has(nb.id) && localPlanMap.get(nb.id)) nb.plan = localPlanMap.get(nb.id);
-              return nb;
+            const memosByBook = new Map();
+            (memosRes.data || []).forEach(mr => {
+              if (!memosByBook.has(mr.book_id)) memosByBook.set(mr.book_id, []);
+              memosByBook.get(mr.book_id).push(rowToMemo(mr));
             });
+            books = booksRes.data.map(r => rowToBook(r, memosByBook.get(r.id) || []));
             saveBooks();
           } else {
-            // DB가 비어 있으면 현재 샘플/로컬 데이터를 초기 시드 업로드
-            await syncAllToDb(true);
+            // 최초 로그인: 계정이 비어 있으면 현재 로컬 서재를 UUID로 변환해 클라우드에 업로드
+            const ok = await syncAllToDb(false);
+            if (!ok) {
+              updateAuthModalUI();
+              return;
+            }
           }
 
           if (Array.isArray(logsRes.data) && logsRes.data.length > 0) {
@@ -778,164 +1017,271 @@
             const nextDailyBooks = {};
             const nextDailySeconds = {};
             logsRes.data.forEach(row => {
-              if (row.read_date) {
-                nextLogs[row.read_date] = Number(row.pages_read) || 0;
-                if (row.book_id) nextDailyBooks[row.read_date] = row.book_id;
-                if (row.duration_seconds !== undefined && row.duration_seconds !== null) {
-                  nextDailySeconds[row.read_date] = Number(row.duration_seconds) || 0;
-                }
+              if (row.log_date) {
+                nextLogs[row.log_date] = Number(row.pages_read) || 0;
+                if (row.book_id) nextDailyBooks[row.log_date] = row.book_id;
+                if (row.duration_seconds != null) nextDailySeconds[row.log_date] = Number(row.duration_seconds) || 0;
               }
             });
             dailyLogs = nextLogs;
             dailyBooks = nextDailyBooks;
-            if (Object.keys(nextDailySeconds).length > 0) {
-              dailySeconds = nextDailySeconds;
-              saveDailySeconds();
-            }
+            dailySeconds = nextDailySeconds;
             saveDailyLogs();
             saveDailyBooks();
+            saveDailySeconds();
           }
 
           if (goalRes.data && Number(goalRes.data.daily_goal) >= 5) {
             dailyGoal = Number(goalRes.data.daily_goal);
             saveDailyGoal();
+          } else {
+            await upsertGoalToDb(dailyGoal);
           }
 
+          setDbStatus('connected');
+          updateAuthModalUI();
           renderGoalAndHeatmap();
           renderView();
           subscribeRealtime();
-          if (showFeedback) showToast('Supabase DB와 동기화되었어요');
+          if (showFeedback) showToast('클라우드 서재와 동기화되었어요');
         } catch (e) {
-          setDbStatus('local', 'Supabase 서버에 연결할 수 없어 로컬 저장소로 동작 중입니다.');
-          if (showFeedback) showToast('연결 실패 · 로컬 저장 모드로 유지합니다');
+          setDbStatus('error', `클라우드 연결 오류: ${e?.message || '네트워크를 확인해 주세요'}`);
+          updateAuthModalUI();
+          if (showFeedback) showToast('동기화 실패 · 로컬 저장 모드로 유지합니다');
+        }
+      }
+
+      async function handleAuthSession(session, eventName) {
+        const nextUser = session?.user || null;
+        const prevUserId = currentUser?.id || null;
+        currentUser = nextUser;
+
+        if (!currentUser) {
+          unsubscribeRealtime();
+          setDbStatus('guest');
+          updateAuthModalUI();
+          if (eventName === 'SIGNED_OUT') showToast('로그아웃되었어요 (로컬 모드로 전환)');
+          return;
+        }
+
+        if (prevUserId !== currentUser.id || eventName === 'SIGNED_IN' || eventName === 'INITIAL_SESSION') {
+          unsubscribeRealtime();
+          await loadCloudData(eventName === 'SIGNED_IN');
+          if (eventName === 'SIGNED_IN') {
+            const authModalEl = document.getElementById('authModal');
+            if (authModalEl && !authModalEl.classList.contains('hidden')) closeModal(authModalEl);
+          }
+        } else {
+          updateAuthModalUI();
+        }
+      }
+
+      async function initSupabase() {
+        if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+          setDbStatus('error', 'Supabase 라이브러리를 불러오지 못해 로컬 저장소로 동작 중입니다.');
+          return;
+        }
+        try {
+          if (!sbClient) {
+            sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+              auth: {
+                persistSession: true,
+                autoRefreshToken: true,
+                detectSessionInUrl: true,
+                flowType: 'pkce'
+              }
+            });
+
+            sbClient.auth.onAuthStateChange((event, session) => {
+              setTimeout(() => {
+                handleAuthSession(session, event);
+              }, 0);
+            });
+          }
+
+          const { data, error } = await sbClient.auth.getSession();
+          if (error) {
+            setDbStatus('error', `인증 세션 확인 실패: ${error.message}`);
+            return;
+          }
+          await handleAuthSession(data?.session || null, 'INITIAL_SESSION');
+        } catch (e) {
+          setDbStatus('error', 'Supabase 서버에 연결할 수 없어 로컬 저장소로 동작 중입니다.');
         }
       }
 
       async function upsertBookToDb(book) {
-        if (!dbConnected || !sbClient || !book) return;
+        if (!sbClient || !currentUser || !book) return;
+        if (!isValidUuid(book.id)) {
+          normalizeLocalIdsToUuid();
+        }
         try {
-          const { error } = await sbClient.from('books').upsert(bookToRow(book), { onConflict: 'id' });
-          if (error) setDbStatus('local', `책 저장 동기화 실패: ${error.message}`);
+          const { error } = await sbClient.from('books').upsert(bookToRow(book, currentUser.id), { onConflict: 'id' });
+          if (error) setDbStatus('error', `책 저장 동기화 실패: ${error.message}`);
+          else if (!dbConnected) setDbStatus('connected');
         } catch (e) {
-          setDbStatus('local', '네트워크 오류로 로컬에만 저장되었어요.');
+          setDbStatus('error', '네트워크 오류로 로컬에만 저장되었어요.');
         }
       }
 
       async function deleteBookFromDb(bookId) {
-        if (!dbConnected || !sbClient || !bookId) return;
+        if (!sbClient || !currentUser || !isValidUuid(bookId)) return;
         try {
-          const { error } = await sbClient.from('books').delete().eq('id', bookId);
-          if (error) setDbStatus('local', `책 삭제 동기화 실패: ${error.message}`);
+          const { error } = await sbClient.from('books').delete().eq('id', bookId).eq('user_id', currentUser.id);
+          if (error) setDbStatus('error', `책 삭제 동기화 실패: ${error.message}`);
         } catch (e) {
-          setDbStatus('local', '네트워크 오류로 로컬에서만 삭제되었어요.');
+          setDbStatus('error', '네트워크 오류로 로컬에서만 삭제되었어요.');
+        }
+      }
+
+      async function upsertMemoToDb(bookId, memo) {
+        if (!sbClient || !currentUser || !memo) return;
+        if (!isValidUuid(bookId)) {
+          normalizeLocalIdsToUuid();
+          const b = books.find(x => x.memos && x.memos.includes(memo));
+          if (b) bookId = b.id;
+        }
+        if (!isValidUuid(bookId)) return;
+        try {
+          const row = memoToRow(memo, bookId, currentUser.id);
+          saveBooks();
+          const { error } = await sbClient.from('memos').upsert(row, { onConflict: 'id' });
+          if (error) setDbStatus('error', `메모 저장 동기화 실패: ${error.message}`);
+          else if (!dbConnected) setDbStatus('connected');
+        } catch (e) {
+          setDbStatus('error', '네트워크 오류로 메모가 로컬에만 저장되었어요.');
+        }
+      }
+
+      async function deleteMemoFromDb(memoId) {
+        if (!sbClient || !currentUser || !isValidUuid(memoId)) return;
+        try {
+          const { error } = await sbClient.from('memos').delete().eq('id', memoId).eq('user_id', currentUser.id);
+          if (error) setDbStatus('error', `메모 삭제 동기화 실패: ${error.message}`);
+        } catch (e) {
+          setDbStatus('error', '네트워크 오류로 메모가 로컬에서만 삭제되었어요.');
         }
       }
 
       async function upsertReadingLogToDb(dateKey, pagesRead, bookId) {
-        if (!dbConnected || !sbClient) return;
+        if (!sbClient || !currentUser || !dateKey) return;
         try {
-          const basePayload = {
-            read_date: dateKey,
+          const validBookId = (isValidUuid(bookId) && books.some(b => b.id === bookId)) ? bookId : null;
+          const payload = {
+            user_id: currentUser.id,
+            log_date: dateKey,
+            book_id: validBookId,
             pages_read: Math.max(0, Math.round(Number(pagesRead) || 0)),
-            book_id: bookId || null,
+            pages_delta: Math.max(0, Math.round(Number(pagesRead) || 0)),
+            duration_seconds: Math.max(0, Math.round(Number(dailySeconds[dateKey]) || 0)),
             updated_at: new Date().toISOString()
           };
-          const fullPayload = {
-            ...basePayload,
-            duration_seconds: Math.max(0, Math.round(Number(dailySeconds[dateKey]) || 0))
-          };
-          let { error } = await sbClient.from('reading_logs').upsert(fullPayload, { onConflict: 'read_date' });
-          if (error && /duration_seconds|schema cache|PGRST204|42703/i.test(String(error.message || '') + ' ' + (error.code || ''))) {
-            ({ error } = await sbClient.from('reading_logs').upsert(basePayload, { onConflict: 'read_date' }));
-          }
-          if (error) setDbStatus('local', `독서 기록 동기화 실패: ${error.message}`);
+          const { error } = await sbClient.from('reading_logs').upsert(payload, { onConflict: 'user_id,log_date' });
+          if (error) setDbStatus('error', `독서 기록 동기화 실패: ${error.message}`);
+          else if (!dbConnected) setDbStatus('connected');
         } catch (e) {
-          setDbStatus('local', '네트워크 오류로 로컬에만 기록되었어요.');
+          setDbStatus('error', '네트워크 오류로 독서 기록이 로컬에만 저장되었어요.');
         }
       }
 
       async function upsertGoalToDb(goal) {
-        if (!dbConnected || !sbClient) return;
+        if (!sbClient || !currentUser) return;
         try {
-          const { error } = await sbClient.from('app_settings').upsert({ id: 1, daily_goal: goal }, { onConflict: 'id' });
-          if (error) setDbStatus('local', `목표 저장 동기화 실패: ${error.message}`);
+          const safeGoal = Math.max(5, Math.min(1000, Math.round(Number(goal) || 50)));
+          const { error } = await sbClient.from('user_settings').upsert({
+            user_id: currentUser.id,
+            daily_goal: safeGoal,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'user_id' });
+          if (error) setDbStatus('error', `목표 저장 동기화 실패: ${error.message}`);
+          else if (!dbConnected) setDbStatus('connected');
         } catch (e) {
-          setDbStatus('local', '네트워크 오류로 목표가 로컬에만 저장되었어요.');
+          setDbStatus('error', '네트워크 오류로 목표가 로컬에만 저장되었어요.');
         }
       }
 
       async function syncAllToDb(replaceMode) {
-        if (!dbConnected || !sbClient) return;
+        if (!sbClient || !currentUser) return false;
+        normalizeLocalIdsToUuid();
         try {
           if (replaceMode) {
-            await sbClient.from('reading_logs').delete().neq('read_date', '1900-01-01');
-            await sbClient.from('books').delete().neq('id', '');
+            const delLogs = await sbClient.from('reading_logs').delete().eq('user_id', currentUser.id);
+            if (delLogs.error) throw delLogs.error;
+            const delMemos = await sbClient.from('memos').delete().eq('user_id', currentUser.id);
+            if (delMemos.error) throw delMemos.error;
+            const delBooks = await sbClient.from('books').delete().eq('user_id', currentUser.id);
+            if (delBooks.error) throw delBooks.error;
           }
+
           if (books.length > 0) {
-            await sbClient.from('books').upsert(books.map(bookToRow), { onConflict: 'id' });
+            const bookRows = books.map(b => bookToRow(b, currentUser.id));
+            const resB = await sbClient.from('books').upsert(bookRows, { onConflict: 'id' });
+            if (resB.error) throw resB.error;
+
+            const memoRows = [];
+            books.forEach(b => {
+              (b.memos || []).forEach(m => {
+                memoRows.push(memoToRow(m, b.id, currentUser.id));
+              });
+            });
+            saveBooks();
+            if (memoRows.length > 0) {
+              const resM = await sbClient.from('memos').upsert(memoRows, { onConflict: 'id' });
+              if (resM.error) throw resM.error;
+            }
           }
-          const logRows = Object.keys(dailyLogs).map(k => ({
-            read_date: k,
-            pages_read: Math.max(0, Math.round(Number(dailyLogs[k]) || 0)),
-            book_id: dailyBooks[k] || null,
-            updated_at: new Date().toISOString()
-          }));
+
+          const validBookIds = new Set(books.map(b => b.id));
+          const allDateKeys = new Set([...Object.keys(dailyLogs), ...Object.keys(dailySeconds)]);
+          const logRows = [...allDateKeys]
+            .filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k))
+            .map(k => ({
+              user_id: currentUser.id,
+              log_date: k,
+              book_id: validBookIds.has(dailyBooks[k]) ? dailyBooks[k] : null,
+              pages_read: Math.max(0, Math.round(Number(dailyLogs[k]) || 0)),
+              pages_delta: Math.max(0, Math.round(Number(dailyLogs[k]) || 0)),
+              duration_seconds: Math.max(0, Math.round(Number(dailySeconds[k]) || 0)),
+              updated_at: new Date().toISOString()
+            }));
           if (logRows.length > 0) {
-            await sbClient.from('reading_logs').upsert(logRows, { onConflict: 'read_date' });
+            const resL = await sbClient.from('reading_logs').upsert(logRows, { onConflict: 'user_id,log_date' });
+            if (resL.error) throw resL.error;
           }
-          await sbClient.from('app_settings').upsert({ id: 1, daily_goal: dailyGoal }, { onConflict: 'id' });
-        } catch (e) {}
+
+          const resG = await sbClient.from('user_settings').upsert({
+            user_id: currentUser.id,
+            daily_goal: Math.max(5, Math.min(1000, Math.round(Number(dailyGoal) || 50))),
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'user_id' });
+          if (resG.error) throw resG.error;
+
+          setDbStatus('connected');
+          updateAuthModalUI();
+          return true;
+        } catch (e) {
+          setDbStatus('error', `전체 클라우드 동기화 실패: ${e?.message || '권한 또는 스키마를 확인해 주세요'}`);
+          updateAuthModalUI();
+          return false;
+        }
+      }
+
+      function scheduleCloudRefresh() {
+        clearTimeout(realtimeRefreshTimer);
+        realtimeRefreshTimer = setTimeout(() => {
+          if (currentUser && sbClient) loadCloudData(false);
+        }, 450);
       }
 
       function subscribeRealtime() {
-        if (!sbClient || dbChannel) return;
+        if (!sbClient || !currentUser || dbChannel) return;
         try {
-          dbChannel = sbClient.channel('seojae-live')
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'books' }, async () => {
-              const { data } = await sbClient.from('books').select('*').order('created_at', { ascending: false });
-              if (Array.isArray(data)) {
-                const localPlanMap = new Map(books.map(b => [b.id, b.plan]));
-                books = data.map(r => {
-                  const nb = rowToBook(r);
-                  if (localPlanMap.has(nb.id) && localPlanMap.get(nb.id)) nb.plan = localPlanMap.get(nb.id);
-                  return nb;
-                });
-                saveBooks();
-                renderView();
-              }
-            })
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'reading_logs' }, async () => {
-              const { data } = await sbClient.from('reading_logs').select('*');
-              if (Array.isArray(data)) {
-                const nextLogs = {};
-                const nextDailyBooks = {};
-                const nextDailySeconds = {};
-                data.forEach(r => {
-                  nextLogs[r.read_date] = Number(r.pages_read) || 0;
-                  if (r.book_id) nextDailyBooks[r.read_date] = r.book_id;
-                  if (r.duration_seconds !== undefined && r.duration_seconds !== null) {
-                    nextDailySeconds[r.read_date] = Number(r.duration_seconds) || 0;
-                  }
-                });
-                dailyLogs = nextLogs;
-                dailyBooks = nextDailyBooks;
-                if (Object.keys(nextDailySeconds).length > 0) {
-                  dailySeconds = nextDailySeconds;
-                  saveDailySeconds();
-                }
-                saveDailyLogs();
-                saveDailyBooks();
-                renderGoalAndHeatmap();
-                if (activeTab === 'calendar') renderCalendarView();
-              }
-            })
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, payload => {
-              if (payload.new && Number(payload.new.daily_goal) >= 5) {
-                dailyGoal = Number(payload.new.daily_goal);
-                saveDailyGoal();
-                renderGoalAndHeatmap();
-              }
-            })
+          const filter = `user_id=eq.${currentUser.id}`;
+          dbChannel = sbClient.channel(`seojae-user-${currentUser.id}`)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'books', filter }, scheduleCloudRefresh)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'memos', filter }, scheduleCloudRefresh)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'reading_logs', filter }, scheduleCloudRefresh)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'user_settings', filter }, scheduleCloudRefresh)
             .subscribe();
         } catch (e) {}
       }
@@ -1699,6 +2045,7 @@ ${memoText}
           btn.addEventListener('click', () => {
             plan.mode = btn.dataset.planMode;
             saveBooks();
+            upsertBookToDb(book);
             renderView();
             renderDetailBody(book);
           });
@@ -1708,6 +2055,7 @@ ${memoText}
           if (plan.mode === 'deep') plan.dailyTargetMinutes = v;
           else plan.dailyTargetPages = v;
           saveBooks();
+          upsertBookToDb(book);
           renderView();
           renderDetailBody(book);
           showToast('독서 코스를 업데이트했어요');
@@ -1733,14 +2081,16 @@ ${memoText}
             aiFeedback = await requestAiFeedback(book, text);
           }
           book.memos = book.memos || [];
-          book.memos.unshift({
+          const newMemo = {
+            id: generateUuid(),
             page: book.currentPage,
             date: getTodayStr(),
             text,
             ...(aiFeedback ? { aiFeedback } : {})
-          });
+          };
+          book.memos.unshift(newMemo);
           saveBooks();
-          upsertBookToDb(book);
+          upsertMemoToDb(book.id, newMemo);
           renderDetailBody(book);
           showToast(withAi ? 'AI 코치 피드백과 함께 저장했어요!' : `${book.currentPage}p 메모를 저장했어요`);
         }
@@ -1750,9 +2100,9 @@ ${memoText}
 
         document.querySelectorAll('[data-delete-memo]').forEach(btn => {
           btn.addEventListener('click', () => {
-            book.memos.splice(Number(btn.dataset.deleteMemo), 1);
+            const removed = book.memos.splice(Number(btn.dataset.deleteMemo), 1)[0];
             saveBooks();
-            upsertBookToDb(book);
+            if (removed && removed.id) deleteMemoFromDb(removed.id);
             renderDetailBody(book);
             showToast('메모를 삭제했어요');
           });
@@ -1952,7 +2302,7 @@ ${memoText}
         if (dup) { showToast('이미 서재에 있는 책이에요'); return; }
 
         const newBook = {
-          id: 'book-' + Date.now(),
+          id: generateUuid(),
           title,
           author: document.getElementById('addAuthor').value.trim() || '저자 미상',
           publisher: document.getElementById('addPublisher').value.trim() || '출판사 미상',
@@ -2113,7 +2463,7 @@ ${memoText}
             templateType: ['classic', 'essay', 'action'].includes(b.plan.templateType) ? b.plan.templateType : 'classic'
           } : { mode: 'speed', dailyTargetPages: 25, dailyTargetMinutes: 25, templateType: 'classic' };
           return {
-            id: (typeof b.id === 'string' && b.id) ? b.id : 'book-' + Date.now() + '-' + i,
+            id: isValidUuid(b.id) ? b.id : generateUuid(),
             title: b.title,
             author: String(b.author || '저자 미상'),
             publisher: String(b.publisher || '출판사 미상'),
@@ -2127,6 +2477,7 @@ ${memoText}
             description: String(b.description || ''),
             plan,
             memos: Array.isArray(b.memos) ? b.memos.filter(m => m && typeof m.text === 'string').map(m => ({
+              id: isValidUuid(m.id) ? m.id : generateUuid(),
               page: Number(m.page) || 0,
               date: String(m.date || ''),
               ...(Number(m.durationMin) > 0 ? { durationMin: Math.round(Number(m.durationMin)) } : {}),
@@ -2676,9 +3027,10 @@ ${memoText}
         const memoPage = Math.max(0, Math.min(book.totalPages, Number(focusEndPageInput.value) || book.currentPage));
         const atTime = formatTimerClock(getFocusElapsedSeconds());
         book.memos = book.memos || [];
-        book.memos.unshift({ page: memoPage, date: getTodayStr(), text });
+        const quickMemo = { id: generateUuid(), page: memoPage, date: getTodayStr(), text };
+        book.memos.unshift(quickMemo);
         saveBooks();
-        upsertBookToDb(book);
+        upsertMemoToDb(book.id, quickMemo);
         focusSessionMemos.unshift({ text, atTime });
         input.value = '';
         renderFocusSessionMemos();
@@ -2735,15 +3087,159 @@ ${memoText}
 
       restoreFocusSessionIfAny();
 
-      document.getElementById('dbStatusBadge').addEventListener('click', () => initSupabase(true));
-      document.getElementById('dbRetryBtn').addEventListener('click', () => initSupabase(true));
+      // ===== Auth Modal Events =====
+      const authModal = document.getElementById('authModal');
+      const authTabSignIn = document.getElementById('authTabSignIn');
+      const authTabSignUp = document.getElementById('authTabSignUp');
+      const authSubmitBtn = document.getElementById('authSubmitBtn');
+      const authErrorMsg = document.getElementById('authErrorMsg');
+      const authSignedInMsg = document.getElementById('authSignedInMsg');
+
+      function setAuthMsg(text, isErr) {
+        if (!text) {
+          authErrorMsg.classList.add('hidden');
+          authErrorMsg.textContent = '';
+          return;
+        }
+        authErrorMsg.textContent = text;
+        authErrorMsg.className = isErr
+          ? 'text-xs rounded-xl px-3 py-2 border bg-rose-50 text-rose-700 border-rose-200'
+          : 'text-xs rounded-xl px-3 py-2 border bg-[#ECFEFF] text-[#0891B2] border-[#A5F3FC]';
+      }
+
+      function setAuthTab(mode) {
+        authMode = mode;
+        const isIn = mode === 'signin';
+        authTabSignIn.className = isIn
+          ? 'py-1.5 rounded-lg text-xs font-bold bg-[#22D3EE] text-[#083344] transition'
+          : 'py-1.5 rounded-lg text-xs font-semibold text-[#5A7B86] hover:text-[#0F2D37] transition';
+        authTabSignUp.className = !isIn
+          ? 'py-1.5 rounded-lg text-xs font-bold bg-[#22D3EE] text-[#083344] transition'
+          : 'py-1.5 rounded-lg text-xs font-semibold text-[#5A7B86] hover:text-[#0F2D37] transition';
+        authSubmitBtn.textContent = isIn ? '로그인' : '이메일로 회원가입';
+        document.getElementById('authPasswordInput').autocomplete = isIn ? 'current-password' : 'new-password';
+        setAuthMsg('', false);
+      }
+
+      function openAuthModal() {
+        setAuthMsg('', false);
+        authSignedInMsg.classList.add('hidden');
+        updateAuthModalUI();
+        openModal(authModal);
+      }
+
+      authTabSignIn.addEventListener('click', () => setAuthTab('signin'));
+      authTabSignUp.addEventListener('click', () => setAuthTab('signup'));
+      document.getElementById('closeAuthModalBtn').addEventListener('click', () => closeModal(authModal));
+
+      document.getElementById('googleLoginBtn').addEventListener('click', async () => {
+        if (!sbClient) { setAuthMsg('Supabase 클라이언트가 초기화되지 않았어요.', true); return; }
+        setAuthMsg('Google 로그인 화면으로 이동합니다…', false);
+        const { error } = await sbClient.auth.signInWithOAuth({
+          provider: 'google',
+          options: { redirectTo: getAuthRedirectUrl() }
+        });
+        if (error) {
+          const msg = /provider is not enabled|unsupported provider/i.test(String(error.message || ''))
+            ? 'Supabase 대시보드 → Authentication → Providers에서 Google 로그인을 먼저 켜주세요.'
+            : `Google 로그인 실패: ${error.message}`;
+          setAuthMsg(msg, true);
+        }
+      });
+
+      document.getElementById('authEmailForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        if (!sbClient) { setAuthMsg('Supabase 클라이언트가 초기화되지 않았어요.', true); return; }
+        const email = document.getElementById('authEmailInput').value.trim();
+        const password = document.getElementById('authPasswordInput').value;
+        if (!email || password.length < 6) {
+          setAuthMsg('이메일과 6자 이상의 비밀번호를 입력해 주세요.', true);
+          return;
+        }
+        authSubmitBtn.disabled = true;
+        setAuthMsg('', false);
+        try {
+          if (authMode === 'signin') {
+            const { error } = await sbClient.auth.signInWithPassword({ email, password });
+            if (error) {
+              const ko = /Invalid login credentials/i.test(error.message)
+                ? '이메일 또는 비밀번호가 일치하지 않습니다.'
+                : /Email not confirmed/i.test(error.message)
+                ? '이메일 인증이 필요합니다. 메일함을 확인해 주세요.'
+                : `로그인 실패: ${error.message}`;
+              setAuthMsg(ko, true);
+            } else {
+              document.getElementById('authPasswordInput').value = '';
+              showToast('로그인되었어요! 서재를 동기화합니다');
+            }
+          } else {
+            const { data, error } = await sbClient.auth.signUp({
+              email,
+              password,
+              options: { emailRedirectTo: getAuthRedirectUrl() }
+            });
+            if (error) {
+              setAuthMsg(`회원가입 실패: ${error.message}`, true);
+            } else if (data?.session) {
+              document.getElementById('authPasswordInput').value = '';
+              showToast('가입 및 로그인 완료! 클라우드와 동기화합니다');
+            } else {
+              setAuthMsg('인증 메일을 보냈습니다! 메일함에서 링크를 누른 뒤 로그인해 주세요.', false);
+            }
+          }
+        } catch (err) {
+          setAuthMsg(`요청 오류: ${err?.message || '네트워크를 확인해 주세요'}`, true);
+        } finally {
+          authSubmitBtn.disabled = false;
+        }
+      });
+
+      document.getElementById('authResetPwBtn').addEventListener('click', async () => {
+        if (!sbClient) return;
+        const email = document.getElementById('authEmailInput').value.trim();
+        if (!email) {
+          setAuthMsg('비밀번호를 재설정할 이메일을 먼저 입력해 주세요.', true);
+          document.getElementById('authEmailInput').focus();
+          return;
+        }
+        const { error } = await sbClient.auth.resetPasswordForEmail(email, { redirectTo: getAuthRedirectUrl() });
+        if (error) setAuthMsg(`재설정 메일 발송 실패: ${error.message}`, true);
+        else setAuthMsg('비밀번호 재설정 메일을 보냈어요. 메일함을 확인해 주세요.', false);
+      });
+
+      document.getElementById('authSyncNowBtn').addEventListener('click', async () => {
+        authSignedInMsg.classList.remove('hidden');
+        authSignedInMsg.textContent = '클라우드와 동기화 중…';
+        await loadCloudData(true);
+        authSignedInMsg.textContent = dbConnected ? '동기화가 완료되었어요.' : '동기화에 실패했습니다. 상단 안내를 확인해 주세요.';
+      });
+
+      document.getElementById('authUploadLocalBtn').addEventListener('click', async () => {
+        authSignedInMsg.classList.remove('hidden');
+        authSignedInMsg.textContent = '현재 로컬 서재를 클라우드에 저장 중…';
+        const ok = await syncAllToDb(true);
+        authSignedInMsg.textContent = ok ? '로컬 서재를 클라우드에 안전하게 반영했어요!' : '업로드에 실패했습니다. 오류 내용을 확인해 주세요.';
+        if (ok) showToast('로컬 서재를 클라우드에 반영했어요');
+      });
+
+      document.getElementById('authSignOutBtn').addEventListener('click', async () => {
+        if (!sbClient) return;
+        await sbClient.auth.signOut();
+        closeModal(authModal);
+      });
+
+      document.getElementById('dbStatusBadge').addEventListener('click', openAuthModal);
+      document.getElementById('dbRetryBtn').addEventListener('click', () => {
+        if (currentUser) loadCloudData(true);
+        else openAuthModal();
+      });
       document.getElementById('dbDismissBtn').addEventListener('click', () => {
         document.getElementById('dbNoticeBanner').classList.add('hidden');
       });
 
       renderGoalAndHeatmap();
       renderView();
-      initSupabase(false);
+      initSupabase();
     
       // ===== Obsidian (.md) 메모 추출 기능 =====
       const OBSIDIAN_VAULT_KEY = 'seojae_obsidian_vault';

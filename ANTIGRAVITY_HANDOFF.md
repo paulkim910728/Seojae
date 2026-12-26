@@ -1,8 +1,8 @@
-# 서재(Seojae) v0.7.0 — Antigravity 핸드오프 & 버전 관리 가이드
+# 서재(Seojae) v0.8.0 — Antigravity 핸드오프 & 버전 관리 가이드
 
 ## 포함된 파일
-- `index.html`: 최신 단일 파일 웹 앱 (`APP_VERSION = 'v0.7.0'`)
-- `VERSION`: 현재 릴리스 버전 (`0.7.0`)
+- `index.html`: 최신 단일 파일 웹 앱 (`APP_VERSION = 'v0.8.0'`)
+- `VERSION`: 현재 릴리스 버전 (`0.8.0`)
 - `CHANGELOG.md`: 버전별 변경 이력 (SemVer)
 - `.gitignore`: `.env.local`, `.DS_Store`, `node_modules/`, `.vercel/` 제외 규칙
 

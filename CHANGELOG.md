@@ -3,6 +3,13 @@
 All notable changes to **서재(Seojae)** are documented in this file.
 Versioning follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`).
 
+## [0.8.0] - 2026-12-26
+### Added
+- Supabase Auth 정식 계정 로그인 모달 추가 (이메일·비밀번호 로그인/회원가입/비밀번호 재설정 + Google 소셜 로그인)
+- 정규화된 멀티유저 DB 스키마 정식 연동 (`books`, `memos`, `reading_logs`, `user_settings` + `user_id` RLS + Realtime 구독)
+- 최초 로그인 시 로컬 서재 데이터 자동 UUID 변환 및 클라우드 마이그레이션
+- 동기화 오류 실시간 표시 (가짜 초록불 제거)
+
 ## [0.7.0] - 2026-12-26
 ### Added
 - Google Books 표지 이미지(`coverUrl` / `cover_url`) 검색·저장 및 책 카드 · 상세 · 월간 캘린더 · 타이머 탭 표시
