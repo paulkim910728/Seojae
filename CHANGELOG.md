@@ -1,7 +1,21 @@
 # Changelog
 
-All notable changes to **서재(Seojae)** are documented in this file.
+All notable changes to **INWARD** (formerly **서재 / Seojae**) are documented in this file.
 Versioning follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`).
+
+## [0.9.0] - 2026-12-27
+### Changed
+- 글로벌 브랜드 리브랜딩: **INWARD** (옵시디언+샴페인 브라스 입체 심볼, Didone 세리프 워드마크, 파비콘 및 iOS 홈 화면 타이틀)
+- **01 · Obsidian & Brass** 디자인 시스템 전면 적용 (라이트 기본: Alabaster & Brass / 다크 모드: Obsidian & Brass)
+- 모바일(390px) UI 전면 정리: Pretendard Variable 웹폰트 + `word-break: keep-all`, 1줄 슬림 헤더, `⚙️ 설정 · 도구` 바텀시트, 6탭 균등 정렬
+- 기존 12주 독서 잔디를 직관적인 **7일 리듬 바**(월~일 캡슐 그래프 · 목표선 · 이번 주 합계 · 집중 시간 · 읽기 속도)로 교체
+
+### Added
+- **완독 탭 전용 `MY ARCHIVE · 완독 서가`**: 완독한 책들이 분량에 비례하는 양장 책등으로 황동 선반 위에 차곡차곡 쌓이며, 클릭 시 해당 책 상세·메모로 바로 이동
+- **`❝` 3초 문장 · 페이지 퀵 북마크**: 책 카드 하단 `❝` 버튼으로 책 속 원문(`quote`)과 내 생각(`text`)을 분리 저장 및 AI 코치 정리 지원
+- **`INWARD ECHO · 오늘의 되새김`**: 매일 내 서재 문장 1개를 꺼내 보여주는 리서피스 카드 (`↻ 다른 문장` 셔플 · 책 상세 점프)
+- **`❝ 문장 서랍 · AI 리콜`**: 전체 서재 횡단 검색(키워드·`#태그`·페이지), 필터(`전체 / ❝ 원문만 / 완독 책만`), **✨ 내 문장에게 질문하기** (Gemini 2.5 Flash + 로컬 스마트 리콜 폴백)
+- Supabase `public.memos.quote` 컬럼 연동 및 옵시디언(`.md`) 추출 시 `❝ 원문` · `✍️ 내 생각` 자동 구조화 (기존 `seojae` JSON 백업 100% 호환)
 
 ## [0.8.1] - 2026-12-26
 ### Fixed
