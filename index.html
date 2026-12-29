@@ -2745,6 +2745,41 @@ ${memoText}
       });
 
       const normTitle = s => String(s || '').toLowerCase().replace(/[\s()\[\]:·,.-]/g, '');
+      const normIsbn = s => String(s || '').replace(/[^0-9Xx]/g, '').toUpperCase();
+
+      // 내장 목록과 온라인 결과 합치기: 같은 책이면 온라인 결과의 표지·ISBN·쪽수를 내장 항목에 옮겨 담고,
+      // 그 밖의 중복 제거 규칙은 예전과 같다.
+      function mergeSearchResults(localMatches, remoteMatches) {
+        const used = new Set();
+        const findMatch = (local) => {
+          const li = normIsbn(local.isbn);
+          const lt = normTitle(local.title);
+          let idx = li ? remoteMatches.findIndex((r, i) => !used.has(i) && r.coverUrl && normIsbn(r.isbn) === li) : -1;
+          if (idx < 0) idx = remoteMatches.findIndex((r, i) => !used.has(i) && r.coverUrl && normTitle(r.title) === lt);
+          if (idx < 0) idx = remoteMatches.findIndex((r, i) => !used.has(i) && r.coverUrl && normTitle(r.title).startsWith(lt));
+          return idx;
+        };
+        const mergedLocal = localMatches.map(local => {
+          const idx = findMatch(local);
+          if (idx < 0) return local;
+          used.add(idx);
+          const r = remoteMatches[idx];
+          return {
+            ...local,
+            coverUrl: local.coverUrl || r.coverUrl || '',
+            isbn: local.isbn || r.isbn || '',
+            totalPages: local.totalPages || r.totalPages || 0
+          };
+        });
+        // 나머지 중복 판단은 기존 규칙 그대로 유지
+        const localKeys = localMatches.map(l => normTitle(l.title));
+        const rest = remoteMatches.filter((r, i) => {
+          if (used.has(i)) return false;
+          const k = normTitle(r.title);
+          return !localKeys.some(lk => lk.includes(k) || k.includes(lk));
+        });
+        return [...mergedLocal, ...rest];
+      }
 
       async function performBookSearch(query) {
         const seq = ++searchSeq;
@@ -2822,12 +2857,7 @@ ${memoText}
 
         if (seq !== searchSeq) return;
 
-        const localKeys = localMatches.map(l => normTitle(l.title));
-        const dedupedRemote = remoteMatches.filter(r => {
-          const k = normTitle(r.title);
-          return !localKeys.some(lk => lk.includes(k) || k.includes(lk));
-        });
-        const combined = [...localMatches, ...dedupedRemote].slice(0, 8);
+        const combined = mergeSearchResults(localMatches, remoteMatches).slice(0, 8);
 
         if (combined.length === 0) {
           apiSearchResults.innerHTML = `
