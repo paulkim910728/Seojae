@@ -9,6 +9,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="INWARD" />
   <meta name="theme-color" content="#F6F3ED" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <meta name="color-scheme" content="light" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
@@ -5586,6 +5589,32 @@ ${corpus}
           applyTheme(next, true);
         });
       }
+    })();
+  </script>
+  <script>
+    // === 홈 화면 앱(PWA): 서비스 워커 등록 ===
+    // index.html은 늘 네트워크에서 먼저 받고, 끊겼을 때만 저장본을 씀(sw.js 참고).
+    (function registerInwardServiceWorker() {
+      if (!('serviceWorker' in navigator)) return;
+      if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
+      window.addEventListener('load', () => {
+        const hadController = !!navigator.serviceWorker.controller;
+        navigator.serviceWorker.register('./sw.js').then((reg) => {
+          // 홈 화면 앱은 며칠씩 켜진 채로 남기도 해서, 다시 볼 때마다 새 버전이 있는지 확인
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') reg.update().catch(() => {});
+          });
+        }).catch((err) => console.warn('[INWARD] 서비스 워커 등록 실패', err));
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (!hadController) return;
+          const toast = document.getElementById('toast');
+          const toastMsg = document.getElementById('toastMsg');
+          if (!toast || !toastMsg) return;
+          toastMsg.textContent = '새 버전을 받았어요. 앱을 다시 열면 적용돼요';
+          toast.classList.remove('hidden');
+          setTimeout(() => toast.classList.add('hidden'), 3500);
+        });
+      });
     })();
   </script>
 
