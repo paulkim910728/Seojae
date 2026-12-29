@@ -217,6 +217,9 @@
       </div>
     </div>
 
+    <!-- 시작 가이드: 처음 온 사람에게만 보이는 5단계 튜토리얼 -->
+    <section id="guideSection" class="hidden mx-4 mt-2 bg-white shadow-sm border border-[#E5DFD3] rounded-2xl p-4 space-y-3"></section>
+
     <section id="goalSection" class="mx-4 mt-2 bg-white shadow-sm border border-[#E5DFD3] rounded-2xl p-4 space-y-3">
       <div class="flex items-start justify-between gap-2">
         <div>
@@ -1052,6 +1055,7 @@
         let changed = false;
         const idMap = new Map();
         books.forEach(b => {
+          if (b.sample) return; // 예시 책은 로컬 전용이라 UUID로 바꾸지 않는다
           if (!isValidUuid(b.id)) {
             const nextId = generateUuid();
             idMap.set(b.id, nextId);
@@ -1267,6 +1271,7 @@
             });
             books = booksRes.data.map(r => rowToBook(r, memosByBook.get(r.id) || []));
             saveBooks();
+            dismissGuideForReturningUser();
           } else {
             // 최초 로그인: 계정이 비어 있으면 현재 로컬 서재를 UUID로 변환해 클라우드에 업로드
             const ok = await syncAllToDb(false);
@@ -1375,7 +1380,7 @@
       }
 
       async function upsertBookToDb(book) {
-        if (!sbClient || !currentUser || !book) return;
+        if (!sbClient || !currentUser || !book || book.sample) return;
         if (!isValidUuid(book.id)) {
           normalizeLocalIdsToUuid();
         }
@@ -1399,6 +1404,8 @@
       }
 
       async function upsertMemoToDb(bookId, memo) {
+        markGuideStep('quote');
+        if (books.some(b => b.id === bookId && b.sample)) return;
         if (!sbClient || !currentUser || !memo) return;
         if (!isValidUuid(bookId)) {
           normalizeLocalIdsToUuid();
@@ -1477,13 +1484,14 @@
             if (delBooks.error) throw delBooks.error;
           }
 
-          if (books.length > 0) {
-            const bookRows = books.map(b => bookToRow(b, currentUser.id));
+          const ownBooks = books.filter(b => !b.sample);
+          if (ownBooks.length > 0) {
+            const bookRows = ownBooks.map(b => bookToRow(b, currentUser.id));
             const resB = await sbClient.from('books').upsert(bookRows, { onConflict: 'id' });
             if (resB.error) throw resB.error;
 
             const memoRows = [];
-            books.forEach(b => {
+            ownBooks.forEach(b => {
               (b.memos || []).forEach(m => {
                 memoRows.push(memoToRow(m, b.id, currentUser.id));
               });
@@ -1495,7 +1503,7 @@
             }
           }
 
-          const validBookIds = new Set(books.map(b => b.id));
+          const validBookIds = new Set(ownBooks.map(b => b.id));
           const allDateKeys = new Set([...Object.keys(dailyLogs), ...Object.keys(dailySeconds)]);
           const logRows = [...allDateKeys]
             .filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k))
@@ -1562,31 +1570,12 @@
       }
       function getTodayStr() { return getDateKey(0).replace(/-/g, '.'); }
 
-      function buildInitialLogs() {
-        const logs = {};
-        const pattern = [12, 0, 28, 45, 18, 52, 30, 0, 15, 60, 40, 22, 0, 35, 50, 14, 26, 48, 0, 32, 40];
-        pattern.forEach((pages, idx) => {
-          if (pages > 0) logs[getDateKey(-(pattern.length - idx))] = pages;
-        });
-        logs[getDateKey(0)] = 20;
-        return logs;
-      }
-      function buildInitialDailyBooks() {
-        const map = {};
-        const d = new Date();
-        const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-        map[`${ym}-01`] = 'book-1';
-        map[`${ym}-02`] = 'book-1';
-        map[`${ym}-05`] = 'book-3';
-        map[getDateKey(0)] = 'book-3';
-        return map;
-      }
       function loadDailyLogs() {
         try {
           const raw = localStorage.getItem(LOGS_STORAGE_KEY);
           if (raw) { const p = JSON.parse(raw); if (p && typeof p === 'object') return p; }
         } catch (e) {}
-        return buildInitialLogs();
+        return {};
       }
       function loadDailySeconds() {
         try {
@@ -1627,7 +1616,7 @@
           const raw = localStorage.getItem(DAILY_BOOKS_KEY);
           if (raw) { const p = JSON.parse(raw); if (p && typeof p === 'object') return p; }
         } catch (e) {}
-        return buildInitialDailyBooks();
+        return {};
       }
       function saveDailyLogs() { try { localStorage.setItem(LOGS_STORAGE_KEY, JSON.stringify(dailyLogs)); } catch (e) {} }
       function saveDailyBooks() { try { localStorage.setItem(DAILY_BOOKS_KEY, JSON.stringify(dailyBooks)); } catch (e) {} }
@@ -1637,15 +1626,53 @@
       }
       function saveDailyGoal() { try { localStorage.setItem(GOAL_STORAGE_KEY, String(dailyGoal)); } catch (e) {} }
 
-      const INITIAL_BOOKS = [
-        { id: 'book-1', title: '일 잘하는 직장인의 AI 활용법', author: '김성민 외', publisher: '디지털북스', isbn: '9791169212011', totalPages: 320, currentPage: 60, startDate: '2026.12.01', status: 'reading', coverBg: 'linear-gradient(145deg, #1b5e4a 0%, #0f2e25 100%)', coverUrl: '', description: '구글 제미나이, 노트북LM 등 AI를 실무에 바로 적용하는 업무 자동화 안내서.', plan: { mode: 'speed', dailyTargetPages: 25, dailyTargetMinutes: 20, templateType: 'action' }, memos: [{ page: 42, date: '2026.12.05', quote: 'AI에게 좋은 답을 얻는 핵심은 도구가 아니라, 내가 반복하는 업무의 구조를 먼저 언어로 쪼개는 데 있다.', text: '반복 문서 작업 자동화 프롬프트 구조가 실무에 바로 쓸 만함. #업무자동화 #프롬프트' }] },
-        { id: 'book-2', title: '클루지', author: '개리 마커스', publisher: '갤리온', isbn: '9788901234567', totalPages: 312, currentPage: 0, startDate: '2026.11.30', status: 'reading', coverBg: 'linear-gradient(145deg, #d97706 0%, #991b1b 100%)', coverUrl: '', description: '인간의 마음은 왜 불완전할까? 생각의 역사를 뒤집는 기막힌 발견.', plan: { mode: 'deep', dailyTargetPages: 15, dailyTargetMinutes: 25, templateType: 'classic' }, memos: [] },
-        { id: 'book-3', title: '군주론', author: '니콜로 마키아벨리', publisher: '현대지성', isbn: '9791166817878', totalPages: 256, currentPage: 103, startDate: '2026.11.27', status: 'reading', coverBg: 'linear-gradient(145deg, #14532d 0%, #052e16 100%)', coverUrl: '', description: '김운찬 교수의 이탈리아어 원전 완역본. 냉엄한 현실에서 리더가 갖춰야 할 처세술과 리더십.', plan: { mode: 'deep', dailyTargetPages: 12, dailyTargetMinutes: 25, templateType: 'classic' }, memos: [{ page: 88, date: '2026.12.19', durationMin: 25, quote: '현명한 군주라면 국가를 지키는 데 필요한 악평이라면 결코 두려워해서는 안 된다.', text: '[제 15장] 칭찬과 비난에 연연하지 말 것. 배터리 생산 라인 투자 시점에 설계 변경 요구를 강하게 반대해 긴장감을 주었다. #리더십 #의사결정', aiFeedback: { refined: '• 핵심 원칙: 목적(생존과 안정)을 위해 필요할 땐 비난(악평)을 감수한다.\n• 실전 적용: 배터리 라인 투자 일정 지연을 막고자 전략적 반대를 통해 조직의 실행력을 끌어올렸다.', comment: '실무 이슈와 고전의 통찰을 정확하게 연결하신 노련한 리더십 사례입니다.', keywords: ['#칭찬과비판', '#PM리더십', '#전략적반대'], followUp: '다음 주 유관 부서들의 반응은 어땠는지 추가로 기록해 보시겠어요?' } }] },
-        { id: 'book-4', title: '기술공화국 선언', author: '알렉산더 카프, 니콜라스 자미스카', publisher: '김영사', isbn: '9788934945673', totalPages: 360, currentPage: 60, startDate: '2026.11.29', status: 'reading', coverBg: 'linear-gradient(145deg, #3f3f46 0%, #18181b 100%)', coverUrl: '', description: '강력한 기술, 흔들리는 가치, 인류의 미래는 어디로 가는가. 팔란티어 창업자가 꿈꾸는 기술의 미래.', plan: { mode: 'speed', dailyTargetPages: 25, dailyTargetMinutes: 20, templateType: 'classic' }, memos: [] },
-        { id: 'book-5', title: '도둑맞은 집중력', author: '요한 하리', publisher: '어크로스', isbn: '9791167740984', totalPages: 464, currentPage: 464, startDate: '2026.10.11', status: 'completed', coverBg: 'linear-gradient(145deg, #9f1239 0%, #4c0519 100%)', coverUrl: '', description: '집중력 위기의 진짜 원인을 개인이 아닌 환경과 시스템에서 추적한 책.', plan: { mode: 'speed', dailyTargetPages: 30, dailyTargetMinutes: 30, templateType: 'action' }, memos: [{ page: 464, date: '2026.10.28', quote: '집중력은 개인의 의지력 부족이 아니라, 우리가 설계한 환경과 속도의 문제다.', text: '스마트폰 알림 정리와 깊은 독서 시간 확보가 핵심. #집중력 #환경설계' }] },
-        { id: 'book-6', title: '사피엔스', author: '유발 하라리', publisher: '김영사', isbn: '9788934972464', totalPages: 636, currentPage: 636, startDate: '2026.08.02', status: 'completed', coverBg: 'linear-gradient(145deg, #78350f 0%, #451a03 100%)', coverUrl: '', description: '유인원에서 사이보그까지 인간 역사의 거대한 흐름을 짚은 인류사.', plan: { mode: 'deep', dailyTargetPages: 20, dailyTargetMinutes: 30, templateType: 'classic' }, memos: [{ page: 174, date: '2026.08.19', quote: '인간을 지구의 지배자로 만든 것은 개인의 지능이 아니라, 수많은 낯선 이들이 공통의 이야기를 믿고 협력하는 능력이다.', text: '결국 조직과 브랜드도 사람들이 함께 믿는 서사에서 힘이 나온다. #브랜드 #서사 #리더십' }] },
-        { id: 'book-7', title: '데일 카네기 인간관계론', author: '데일 카네기', publisher: '현대지성', isbn: '9791187142560', totalPages: 352, currentPage: 352, startDate: '2026.06.15', status: 'completed', coverBg: 'linear-gradient(145deg, #1e3a8a 0%, #0f172a 100%)', coverUrl: '', description: '상대의 입장에서 생각하고 진심으로 관심을 기울이는 소통의 고전.', plan: { mode: 'speed', dailyTargetPages: 25, dailyTargetMinutes: 20, templateType: 'action' }, memos: [] }
+      // 처음 온 사람에게 보여 주는 예시 책 2권. sample: true인 책은 기기에만 있고
+      // 클라우드 업로드, JSON 백업, 옵시디언 내보내기, 독서 기록에서 빠진다.
+      const SAMPLE_BOOKS = [
+        { id: 'sample-reading', sample: true, title: '군주론', author: '니콜로 마키아벨리', publisher: '예시 책', isbn: '', totalPages: 256, currentPage: 40, startDate: '', status: 'reading', coverBg: 'linear-gradient(145deg, #14532d 0%, #052e16 100%)', coverUrl: '', description: '사용법을 익히는 예시 책이에요. 진도를 올리고, 문장을 남기고, 타이머를 돌려 보세요. 시작 가이드를 마치면 지울 수 있어요.', plan: { mode: 'speed', dailyTargetPages: 25, dailyTargetMinutes: 25, templateType: 'classic' }, memos: [
+          { id: 'sample-memo-1', page: 12, date: '', quote: '책을 읽다 기억에 남는 문장은 ❝ 버튼으로 3초 만에 남길 수 있어요.', text: '내 생각은 이 칸에 적어요. #시작가이드' }
+        ] },
+        { id: 'sample-completed', sample: true, title: '어린 왕자', author: '앙투안 드 생텍쥐페리', publisher: '예시 책', isbn: '', totalPages: 140, currentPage: 140, startDate: '', status: 'completed', coverBg: 'linear-gradient(145deg, #1e3a8a 0%, #0f172a 100%)', coverUrl: '', description: '완독한 책은 완독 탭의 서가에 책등으로 꽂혀요. 이 책도 예시라서 가이드를 마치면 함께 지워져요.', plan: { mode: 'deep', dailyTargetPages: 20, dailyTargetMinutes: 30, templateType: 'essay' }, memos: [
+          { id: 'sample-memo-2', page: 140, date: '', quote: '남긴 문장은 문장 서랍에 모이고, 매일 하나씩 오늘의 되새김으로 다시 보여요.', text: '#시작가이드' }
+        ] }
       ];
+      function buildSampleBooks() { return JSON.parse(JSON.stringify(SAMPLE_BOOKS)); }
+
+      const GUIDE_STORAGE_KEY = 'inward_start_guide_v1';
+      const GUIDE_STEPS = [
+        { key: 'page', label: '예시 책 진도 올려 보기', hint: '+10 버튼이나 슬라이더를 움직여요' },
+        { key: 'quote', label: '❝ 버튼으로 문장 하나 남기기', hint: '책 속 문장과 내 생각을 따로 적을 수 있어요' },
+        { key: 'timer', label: '⏱ 독서 타이머 한 번 써 보기', hint: '잠깐 돌린 뒤 기록하기를 누르면 돼요' },
+        { key: 'add', label: '내 책 추가하기', hint: '오른쪽 위 + 버튼에서 검색해요' },
+        { key: 'clear', label: '예시 책 지우기', hint: '아래 버튼 하나로 지워져요' }
+      ];
+      function loadGuideState() {
+        try {
+          const p = JSON.parse(localStorage.getItem(GUIDE_STORAGE_KEY) || 'null');
+          if (p && typeof p === 'object') return { active: Boolean(p.active), dismissed: Boolean(p.dismissed), done: p.done || {} };
+        } catch (e) {}
+        return { active: false, dismissed: false, done: {} };
+      }
+      function saveGuideState(st) { try { localStorage.setItem(GUIDE_STORAGE_KEY, JSON.stringify(st)); } catch (e) {} }
+      function startGuide() { saveGuideState({ active: true, dismissed: false, done: {} }); }
+      function isGuideVisible() {
+        const st = loadGuideState();
+        return st.active && !st.dismissed;
+      }
+      function markGuideStep(key) {
+        const st = loadGuideState();
+        if (!st.active || st.dismissed || st.done[key]) return;
+        st.done[key] = true;
+        saveGuideState(st);
+        if (typeof renderGuideCard === 'function') renderGuideCard();
+      }
+      function dismissGuideForReturningUser() {
+        const st = loadGuideState();
+        if (st.active && !st.dismissed && !books.some(b => b.sample)) {
+          st.dismissed = true;
+          saveGuideState(st);
+        }
+      }
 
       const KOREAN_BOOK_CATALOG = [
         { title: '사피엔스', author: '유발 하라리', publisher: '김영사', isbn: '9788934972464', totalPages: 636, coverBg: 'linear-gradient(145deg, #78350f 0%, #451a03 100%)', description: '인지혁명, 농업혁명, 과학혁명을 거쳐 인류가 걸어온 길을 조명한 빅히스토리.' },
@@ -1680,9 +1707,10 @@
       function loadBooks() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) { const p = JSON.parse(raw); if (Array.isArray(p) && p.length > 0) return p; }
+          if (raw) { const p = JSON.parse(raw); if (Array.isArray(p)) return p; }
         } catch (e) {}
-        return JSON.parse(JSON.stringify(INITIAL_BOOKS));
+        startGuide();
+        return buildSampleBooks();
       }
       function saveBooks() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(books)); } catch (e) {} }
 
@@ -1859,8 +1887,9 @@ ${memoText}
         const hadPrevDailyBook = Object.prototype.hasOwnProperty.call(dailyBooks, k);
 
         book.currentPage = clamped;
+        if (pageDelta !== 0) markGuideStep('page');
 
-        if (pageDelta !== 0) {
+        if (pageDelta !== 0 && !book.sample) {
           dailyLogs[k] = Math.max(0, prevDailyPages + pageDelta);
           if (pageDelta > 0) {
             dailyBooks[k] = book.id;
@@ -1888,16 +1917,18 @@ ${memoText}
           book.currentPage = beforePage;
           book.status = prevStatus;
           book.startDate = prevStartDate;
-          if (hadPrevDailyLog) dailyLogs[k] = prevDailyPages;
-          else delete dailyLogs[k];
-          if (hadPrevDailyBook) dailyBooks[k] = prevDailyBook;
-          else delete dailyBooks[k];
           saveBooks();
-          saveDailyLogs();
-          saveDailyBooks();
           upsertBookToDb(book);
-          upsertReadingLogToDb(k, Number(dailyLogs[k]) || 0, dailyBooks[k] || book.id);
-          renderGoalAndHeatmap();
+          if (!book.sample) {
+            if (hadPrevDailyLog) dailyLogs[k] = prevDailyPages;
+            else delete dailyLogs[k];
+            if (hadPrevDailyBook) dailyBooks[k] = prevDailyBook;
+            else delete dailyBooks[k];
+            saveDailyLogs();
+            saveDailyBooks();
+            upsertReadingLogToDb(k, Number(dailyLogs[k]) || 0, dailyBooks[k] || book.id);
+            renderGoalAndHeatmap();
+          }
           renderView();
           if (activeDetailBookId === book.id && !document.getElementById('detailModal').classList.contains('hidden')) {
             renderDetailBody(book);
@@ -1937,6 +1968,7 @@ ${memoText}
 
         const completedShelfElTop = document.getElementById('completedShelfSection');
         const echoCardElTop = document.getElementById('echoCardSection');
+        renderGuideCard();
         if (activeTab === 'calendar') {
           bookListEl.classList.add('hidden');
           goalSection.classList.add('hidden');
@@ -2239,7 +2271,10 @@ ${memoText}
                   <div>
                     <div class="flex items-start justify-between gap-2">
                       <button type="button" data-open-detail="${id}" class="text-left text-[15px] font-bold text-[#141416] hover:text-[#8C6B35] transition truncate">${escapeHtml(book.title)}</button>
-                      <span class="book-status-badge shrink-0 text-[10px] font-medium px-2 py-0.5 rounded-full border ${statusClass}">${statusLabel}</span>
+                      <span class="flex items-center gap-1 shrink-0">
+                        ${book.sample ? '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-[#EFEBE2] text-[#736E67] border border-[#DFD8CA]">예시</span>' : ''}
+                        <span class="book-status-badge shrink-0 text-[10px] font-medium px-2 py-0.5 rounded-full border ${statusClass}">${statusLabel}</span>
+                      </span>
                     </div>
                     <div class="flex items-center justify-between gap-1.5 text-xs text-[#736E67] mt-0.5">
                       <span class="truncate">${escapeHtml(book.author)} · ${escapeHtml(book.publisher)}</span>
@@ -2705,6 +2740,7 @@ ${memoText}
         const deletedId = activeDetailBookId;
         books = books.filter(b => b.id !== deletedId);
         saveBooks();
+        if (!books.some(b => b.sample)) markGuideStep('clear');
         deleteBookFromDb(deletedId);
         closeModal(detailModal);
         renderView();
@@ -2944,6 +2980,7 @@ ${memoText}
         };
         books.unshift(newBook);
         saveBooks();
+        markGuideStep('add');
         upsertBookToDb(newBook);
         closeModal(addBookModal);
         activeTab = status;
@@ -2962,9 +2999,10 @@ ${memoText}
           return;
         }
         disarmReset();
-        books = JSON.parse(JSON.stringify(INITIAL_BOOKS)); saveBooks();
-        dailyLogs = buildInitialLogs(); saveDailyLogs();
-        dailyBooks = buildInitialDailyBooks(); saveDailyBooks();
+        books = buildSampleBooks(); saveBooks();
+        startGuide();
+        dailyLogs = {}; saveDailyLogs();
+        dailyBooks = {}; saveDailyBooks();
         dailySeconds = {}; saveDailySeconds();
         dailyGoal = 50; saveDailyGoal();
         syncAllToDb(true);
@@ -2972,7 +3010,7 @@ ${memoText}
         activeTab = 'all';
         renderView();
         closeModal(menuModal);
-        showToast('초기 샘플 서재로 되돌렸어요');
+        showToast('처음 상태로 되돌렸어요. 시작 가이드부터 다시 해 보세요');
       });
       function disarmReset() {
         resetArmed = false;
@@ -3105,7 +3143,7 @@ ${memoText}
         renderLastBackup();
       }
       function buildBackup() {
-        return JSON.stringify({ app: 'inward', appVersion: APP_VERSION, version: 2, exportedAt: new Date().toISOString(), books, dailyLogs, dailyBooks, dailySeconds, dailyGoal }, null, 2);
+        return JSON.stringify({ app: 'inward', appVersion: APP_VERSION, version: 2, exportedAt: new Date().toISOString(), books: books.filter(b => !b.sample), dailyLogs, dailyBooks, dailySeconds, dailyGoal }, null, 2);
       }
 
       function sanitizeBackup(raw) {
@@ -3714,13 +3752,14 @@ ${memoText}
         const deltaPages = Math.max(0, endPage - focusStartPage);
 
         const todayKey = getDateKey(0);
-        if (elapsedSec > 0) {
+        if (elapsedSec > 0) markGuideStep('timer');
+        if (elapsedSec > 0 && !book.sample) {
           dailySeconds[todayKey] = (Number(dailySeconds[todayKey]) || 0) + elapsedSec;
           saveDailySeconds();
         }
 
         updateBookPage(book.id, endPage, false);
-        if (elapsedSec > 0 && endPage === book.currentPage) {
+        if (elapsedSec > 0 && endPage === book.currentPage && !book.sample) {
           dailyBooks[todayKey] = book.id;
           saveDailyBooks();
           upsertReadingLogToDb(todayKey, dailyLogs[todayKey] || 0, book.id);
@@ -3901,6 +3940,62 @@ ${memoText}
         document.getElementById('dbNoticeBanner').classList.add('hidden');
       });
 
+      // ===== 시작 가이드 =====
+      function renderGuideCard() {
+        const el = document.getElementById('guideSection');
+        if (!el) return;
+        const onBookTab = !['calendar', 'timer'].includes(activeTab);
+        if (!isGuideVisible() || !onBookTab) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+        const st = loadGuideState();
+        if (!books.some(b => b.sample) && st.active) st.done.clear = true;
+        const doneCount = GUIDE_STEPS.filter(s => st.done[s.key]).length;
+        const allDone = doneCount === GUIDE_STEPS.length;
+        const hasSamples = books.some(b => b.sample);
+        el.classList.remove('hidden');
+        el.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="text-[10px] font-semibold tracking-[0.15em] uppercase text-[#8A847C] whitespace-nowrap">START GUIDE</div>
+              <div class="text-sm font-bold text-[#141416] mt-0.5">${allDone ? '준비 끝! 이제 내 책으로 기록해요' : '시작 가이드'} <span class="text-xs font-medium text-[#8C6B35] timer-digits">${doneCount}/${GUIDE_STEPS.length}</span></div>
+            </div>
+            <button type="button" data-guide-close="true" aria-label="시작 가이드 닫기" class="text-xs px-2 py-1 rounded-lg text-[#736E67] hover:text-[#141416] hover:bg-[#EFEBE2] transition">${allDone ? '닫기' : '건너뛰기'}</button>
+          </div>
+          <ol class="space-y-1.5">
+            ${GUIDE_STEPS.map((s, i) => {
+              const ok = Boolean(st.done[s.key]);
+              return `<li class="flex items-start gap-2 text-xs">
+                <span class="shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold border ${ok ? 'bg-[#8C6B35] text-white border-[#8C6B35]' : 'bg-[#F6F3ED] text-[#8A847C] border-[#DFD8CA]'}">${ok ? '✓' : i + 1}</span>
+                <span class="min-w-0">
+                  <span class="${ok ? 'text-[#8A847C] line-through' : 'font-semibold text-[#141416]'}">${escapeHtml(s.label)}</span>
+                  ${ok ? '' : `<span class="block text-[11px] text-[#8A847C]">${escapeHtml(s.hint)}</span>`}
+                </span>
+              </li>`;
+            }).join('')}
+          </ol>
+          ${hasSamples ? `<button type="button" data-guide-clear="true" class="w-full text-xs px-3 py-2 rounded-xl bg-[#EFEBE2] text-[#8C6B35] border border-[#DFD8CA] hover:border-[#C6A46C] font-semibold transition">예시 책 2권 지우기</button>` : ''}`;
+      }
+
+      function clearSampleBooks() {
+        const before = books.length;
+        books = books.filter(b => !b.sample);
+        if (books.length === before) return;
+        if (typeof focusBookId === 'string' && focusBookId.startsWith('sample-')) focusBookId = null;
+        saveBooks();
+        markGuideStep('clear');
+        renderView();
+        showToast('예시 책을 지웠어요. 이제 내 서재예요');
+      }
+
+      document.getElementById('guideSection').addEventListener('click', e => {
+        if (e.target.closest('[data-guide-clear]')) { clearSampleBooks(); return; }
+        if (e.target.closest('[data-guide-close]')) {
+          const st = loadGuideState();
+          st.dismissed = true;
+          saveGuideState(st);
+          renderGuideCard();
+        }
+      });
+
       renderGoalAndHeatmap();
       renderView();
       initSupabase();
@@ -4048,9 +4143,10 @@ ${memoText}
           };
         }
 
+        const ownBooks = books.filter((b) => !b.sample);
         const list = obsScope === 'memos'
-          ? books.filter((b) => Array.isArray(b.memos) && b.memos.length > 0)
-          : [...books];
+          ? ownBooks.filter((b) => Array.isArray(b.memos) && b.memos.length > 0)
+          : [...ownBooks];
 
         const totalMemos = list.reduce((sum, b) => sum + ((b.memos || []).length), 0);
         const lines = [];
