@@ -222,6 +222,15 @@
         <div id="todayGoalBar" class="h-full transition-all duration-300 rounded-full" style="width: 0%; background: linear-gradient(90deg, #9E7A3F 0%, #D5B57B 100%);"></div>
       </div>
 
+      <!-- Year Goal Row (올해 완독 목표 · 결산) -->
+      <div id="yearGoalRow" class="flex items-center gap-2">
+        <button id="yearGoalBtn" type="button" class="text-[11px] font-semibold text-[#3E3A35] hover:text-[#141416] whitespace-nowrap timer-digits transition">올해 목표 정하기</button>
+        <div class="flex-1 h-1 bg-[#E7E1D6] rounded-full overflow-hidden" role="progressbar" aria-label="올해 완독 목표 달성률">
+          <div id="yearGoalBar" class="h-full rounded-full transition-all duration-300" style="width: 0%; background: linear-gradient(90deg, #9E7A3F 0%, #D5B57B 100%);"></div>
+        </div>
+        <button id="openRecapBtn" type="button" class="text-[11px] font-semibold text-[#8C6B35] hover:underline whitespace-nowrap">결산 ›</button>
+      </div>
+
       <!-- 7-Day Architectural Rhythm Bar (Mon-Sun) -->
       <div id="heatmapWrap" class="space-y-3 pt-1">
         <div class="relative pt-3 pb-0.5">
@@ -543,6 +552,76 @@
         <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#141416] text-[#F5F2EC] text-sm font-bold hover:bg-[#27272C] transition">저장</button>
       </div>
     </form>
+  </div>
+
+  <!-- Year Goal Modal -->
+  <div id="yearGoalModal" data-modal class="fixed inset-0 z-50 hidden bg-[#141416]/35 backdrop-blur-sm flex items-center justify-center p-4">
+    <form id="yearGoalForm" role="dialog" aria-modal="true" aria-label="한 해 독서 목표 설정" class="w-full max-w-xs bg-white shadow-sm border border-[#DFD8CA] rounded-2xl p-5 space-y-4 animate-pop">
+      <div>
+        <h3 class="text-sm font-bold text-[#141416]">한 해 독서 목표</h3>
+        <p class="text-xs text-[#736E67] mt-0.5">한 해 동안 완독하고 싶은 책 권수를 정해요. 0으로 두면 목표 없이 기록만 봐요.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <label id="yearGoalLabelThis" for="yearGoalInputThis" class="text-sm font-semibold text-[#3E3A35] w-14 shrink-0 timer-digits">2026년</label>
+        <input id="yearGoalInputThis" type="number" inputmode="numeric" min="0" max="365" class="flex-1 min-w-0 bg-[#F6F3ED] border border-[#DFD8CA] focus:border-[#8C6B35] rounded-xl px-3.5 py-2 text-lg font-bold text-[#141416] text-center focus:outline-none" />
+        <span class="text-sm text-[#736E67] font-medium">권</span>
+      </div>
+      <div id="yearGoalNextWrap" class="hidden flex items-center gap-2">
+        <label id="yearGoalLabelNext" for="yearGoalInputNext" class="text-sm font-semibold text-[#8C6B35] w-14 shrink-0 timer-digits">2027년</label>
+        <input id="yearGoalInputNext" type="number" inputmode="numeric" min="0" max="365" class="flex-1 min-w-0 bg-[#F6F3ED] border border-[#DFD0B4] focus:border-[#8C6B35] rounded-xl px-3.5 py-2 text-lg font-bold text-[#141416] text-center focus:outline-none" />
+        <span class="text-sm text-[#736E67] font-medium">권</span>
+      </div>
+      <div class="flex gap-1.5 justify-center">
+        <button type="button" data-year-goal-preset="12" class="text-xs px-3 py-1.5 rounded-lg bg-[#EFEBE2] text-[#3E3A35] border border-[#DFD8CA]">한 달 1권 · 12</button>
+        <button type="button" data-year-goal-preset="24" class="text-xs px-3 py-1.5 rounded-lg bg-[#EFEBE2] text-[#3E3A35] border border-[#DFD8CA]">24</button>
+        <button type="button" data-year-goal-preset="52" class="text-xs px-3 py-1.5 rounded-lg bg-[#EFEBE2] text-[#3E3A35] border border-[#DFD8CA]">주 1권 · 52</button>
+      </div>
+      <p class="text-[11px] text-[#8A847C]">목표는 이 기기에 저장돼요.</p>
+      <div class="flex gap-2">
+        <button id="cancelYearGoalBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-[#EAE4D8] text-sm text-[#3E3A35] hover:text-[#141416] transition">취소</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#141416] text-[#F5F2EC] text-sm font-bold hover:bg-[#27272C] transition">저장</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Year Recap Modal (올해 결산) -->
+  <div id="recapModal" data-modal class="fixed inset-0 z-50 hidden bg-[#141416]/45 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="recapTitle" class="w-full max-w-sm bg-white shadow-sm border border-[#DFD8CA] rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col animate-pop overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#DFD8CA] flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1">
+          <button id="recapPrevBtn" type="button" aria-label="이전 해" class="px-2 py-1 rounded-lg text-[#736E67] hover:text-[#141416] hover:bg-[#EFE6D5]">‹</button>
+          <h2 id="recapTitle" class="text-base font-bold text-[#141416] timer-digits">2026 독서 결산</h2>
+          <button id="recapNextBtn" type="button" aria-label="다음 해" class="px-2 py-1 rounded-lg text-[#736E67] hover:text-[#141416] hover:bg-[#EFE6D5]">›</button>
+        </div>
+        <button id="closeRecapBtn" type="button" aria-label="닫기" class="p-1.5 rounded-xl text-[#736E67] hover:text-[#141416] hover:bg-[#EFE6D5]">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <div id="recapBody" class="p-5 overflow-y-auto space-y-4"></div>
+      <div class="px-5 py-3 border-t border-[#DFD8CA]">
+        <button id="recapShareBtn" type="button" class="w-full py-2.5 rounded-xl bg-[#141416] text-[#F5F2EC] text-sm font-bold hover:bg-[#27272C] transition">이미지로 공유하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share Card Modal (공유 카드 미리보기) -->
+  <div id="shareCardModal" data-modal class="fixed inset-0 z-[60] hidden bg-[#141416]/45 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div role="dialog" aria-modal="true" aria-label="공유 카드" class="w-full max-w-sm bg-white shadow-sm border border-[#DFD8CA] rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col animate-pop overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-[#DFD8CA] flex items-center justify-between">
+        <h2 class="text-sm font-bold text-[#141416]">공유 카드</h2>
+        <button id="closeShareCardBtn" type="button" aria-label="닫기" class="p-1.5 rounded-xl text-[#736E67] hover:text-[#141416] hover:bg-[#EFE6D5]">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-3">
+        <img id="shareCardImg" alt="공유 카드 미리보기" class="w-full rounded-xl border border-[#DFD8CA]" />
+        <p id="shareCardNote" class="text-[11px] text-[#8A847C]">카드에는 책 정보와 고른 문장만 들어가요. 내 생각 메모는 들어가지 않아요.</p>
+        <div class="flex gap-2">
+          <button id="downloadShareCardBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-[#EAE4D8] text-sm text-[#3E3A35] hover:text-[#141416] font-semibold transition">이미지 저장</button>
+          <button id="sendShareCardBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-[#141416] text-[#F5F2EC] text-sm font-bold hover:bg-[#27272C] transition">공유하기</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Backup / Restore Modal -->
@@ -1718,6 +1797,412 @@
         return book.plan;
       }
 
+      // ===== 한 해 독서 목표 · 올해 결산 =====
+      // 목표는 이 기기 localStorage에만 저장해요 (Supabase user_settings에 칸이 없어서).
+      var YEAR_GOAL_KEY = 'inward_year_goals_v1';
+      var yearGoals = (function () {
+        try { const o = JSON.parse(localStorage.getItem('inward_year_goals_v1') || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; }
+      })();
+      var recapYear = new Date().getFullYear();
+      function saveYearGoals() { try { localStorage.setItem(YEAR_GOAL_KEY, JSON.stringify(yearGoals || {})); } catch (e) {} }
+      function getYearGoal(y) {
+        const n = Math.round(Number((yearGoals || {})[String(y)]) || 0);
+        return n >= 1 && n <= 365 ? n : 0;
+      }
+      function setYearGoal(y, n) {
+        if (!yearGoals) yearGoals = {};
+        const v = Math.max(0, Math.min(365, Math.round(Number(n) || 0)));
+        if (v) yearGoals[String(y)] = v; else delete yearGoals[String(y)];
+        saveYearGoals();
+      }
+      function dotDateToKey(str) {
+        const m = String(str || '').match(/^(\d{4})[.\-\/]\s*(\d{1,2})[.\-\/]\s*(\d{1,2})/);
+        return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : '';
+      }
+      // 완독일은 따로 저장하지 않고 기록에서 찾아요: 그 책을 마지막으로 읽은 날 → 마지막 메모 날짜 → 등록일
+      function getFinishDateKey(book) {
+        if (!book || book.status !== 'completed') return '';
+        let lastRead = '';
+        Object.keys(dailyBooks || {}).forEach(k => { if (dailyBooks[k] === book.id && k > lastRead) lastRead = k; });
+        if (lastRead) return lastRead;
+        let lastMemo = '';
+        (book.memos || []).forEach(m => { const k = dotDateToKey(m.date); if (k > lastMemo) lastMemo = k; });
+        return lastMemo || dotDateToKey(book.startDate);
+      }
+      function computeYearStats(y) {
+        const ys = `${y}-`;
+        const real = books.filter(b => !b.sample);
+        const finished = real
+          .map(b => ({ book: b, date: getFinishDateKey(b) }))
+          .filter(x => x.date.startsWith(ys))
+          .sort((a, b) => a.date.localeCompare(b.date));
+        const months = Array(12).fill(0);
+        finished.forEach(x => { months[Number(x.date.slice(5, 7)) - 1] += 1; });
+        const sumYear = obj => Object.entries(obj || {}).reduce((acc, [k, v]) => (k.startsWith(ys) ? acc + Math.max(0, Number(v) || 0) : acc), 0);
+        const readDays = Object.entries(dailyLogs || {}).filter(([k, v]) => k.startsWith(ys) && Number(v) > 0).length;
+        let quotes = 0;
+        real.forEach(b => (b.memos || []).forEach(m => { if (m.quote && dotDateToKey(m.date).startsWith(ys)) quotes += 1; }));
+        const byPages = finished.slice().sort((a, b) => (Number(b.book.totalPages) || 0) - (Number(a.book.totalPages) || 0));
+        const byRating = finished.filter(x => Number(x.book.rating) >= 1).sort((a, b) => Number(b.book.rating) - Number(a.book.rating) || b.date.localeCompare(a.date));
+        return {
+          year: y,
+          goal: getYearGoal(y),
+          finished,
+          months,
+          pages: sumYear(dailyLogs),
+          seconds: sumYear(dailySeconds),
+          readDays,
+          quotes,
+          thickest: byPages[0] ? byPages[0].book : null,
+          favorite: byRating[0] ? byRating[0].book : null
+        };
+      }
+      function formatHoursKo(sec) {
+        const min = Math.round((Number(sec) || 0) / 60);
+        if (min < 60) return `${min}분`;
+        const h = Math.floor(min / 60), m = min % 60;
+        return m ? `${h}시간 ${m}분` : `${h}시간`;
+      }
+      function renderYearGoalRow() {
+        const btn = document.getElementById('yearGoalBtn');
+        const bar = document.getElementById('yearGoalBar');
+        if (!btn || !bar) return;
+        const y = new Date().getFullYear();
+        const st = computeYearStats(y);
+        const n = st.finished.length;
+        if (st.goal) {
+          btn.textContent = `${y} 완독 ${n} / ${st.goal}권`;
+          bar.style.width = `${Math.min(100, Math.round((n / st.goal) * 100))}%`;
+        } else {
+          btn.textContent = `${y} 완독 ${n}권 · 목표 정하기`;
+          bar.style.width = '0%';
+        }
+      }
+      function renderRecap() {
+        const body = document.getElementById('recapBody');
+        if (!body) return;
+        const st = computeYearStats(recapYear);
+        const thisYear = new Date().getFullYear();
+        document.getElementById('recapTitle').textContent = `${recapYear} 독서 결산`;
+        document.getElementById('recapNextBtn').disabled = recapYear >= thisYear;
+        document.getElementById('recapNextBtn').classList.toggle('opacity-30', recapYear >= thisYear);
+        const n = st.finished.length;
+        const maxMonth = Math.max(1, ...st.months);
+        const goalLine = st.goal
+          ? `목표 ${st.goal}권 중 ${Math.round((n / st.goal) * 100)}%${n >= st.goal ? ' · 달성!' : ''}`
+          : (recapYear >= thisYear ? '목표를 정하면 진행률이 함께 보여요' : '');
+        const stat = (label, value) => `
+          <div class="bg-[#F6F3ED] border border-[#DFD8CA] rounded-xl px-3 py-2.5">
+            <div class="text-[10px] text-[#8A847C]">${label}</div>
+            <div class="text-sm font-bold text-[#141416] mt-0.5 timer-digits">${value}</div>
+          </div>`;
+        const monthsHtml = st.months.map((c, i) => `
+          <div class="flex flex-col items-center gap-1">
+            <div class="w-full h-16 flex items-end"><div class="w-full rounded-t ${c ? 'bg-[#C6A46C]' : 'bg-[#E7E1D6]'}" style="height:${c ? Math.max(12, Math.round((c / maxMonth) * 100)) : 6}%"></div></div>
+            <span class="text-[9px] text-[#8A847C] timer-digits">${i + 1}</span>
+          </div>`).join('');
+        const bookLine = (label, b, extra) => b ? `
+          <button type="button" data-recap-book="${escapeHtml(b.id)}" class="w-full flex items-center justify-between gap-2 text-left text-xs py-1.5">
+            <span class="text-[#736E67] shrink-0">${label}</span>
+            <span class="truncate font-semibold text-[#141416]">『${escapeHtml(b.title)}』${extra || ''}</span>
+          </button>` : '';
+        const listHtml = n ? st.finished.slice().reverse().slice(0, 12).map(x => `
+          <li class="flex items-center justify-between gap-2 text-xs py-1 border-b border-[#ECE7DD] last:border-0">
+            <button type="button" data-recap-book="${escapeHtml(x.book.id)}" class="truncate text-left text-[#141416] hover:text-[#8C6B35]">${escapeHtml(x.book.title)}</button>
+            <span class="shrink-0 text-[10px] text-[#8A847C] timer-digits">${x.date.slice(5).replace('-', '.')}${Number(x.book.rating) >= 1 ? ' · ★' + Number(x.book.rating) : ''}</span>
+          </li>`).join('') + (n > 12 ? `<li class="text-[11px] text-[#8A847C] pt-1">외 ${n - 12}권</li>` : '') : '';
+        body.innerHTML = `
+          <div class="text-center space-y-1">
+            <div class="text-[10px] font-semibold tracking-[0.16em] uppercase text-[#8A847C]">${recapYear} · MY READING YEAR</div>
+            <div class="flex items-baseline justify-center gap-1"><span class="font-didone text-5xl text-[#141416] timer-digits">${n}</span><span class="text-sm font-semibold text-[#736E67]">권 완독</span></div>
+            ${goalLine ? `<div class="text-xs text-[#8C6B35] font-medium">${goalLine}</div>` : ''}
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            ${stat('읽은 쪽수', `${st.pages.toLocaleString()}p`)}
+            ${stat('독서 시간', formatHoursKo(st.seconds))}
+            ${stat('읽은 날', `${st.readDays}일`)}
+            ${stat('모은 문장', `${st.quotes}개`)}
+          </div>
+          <div>
+            <div class="text-[11px] font-semibold text-[#3E3A35] mb-1.5">월별 완독</div>
+            <div class="grid grid-cols-12 gap-1">${monthsHtml}</div>
+          </div>
+          ${st.favorite || st.thickest ? `<div class="border-t border-[#ECE7DD] pt-2">
+            ${bookLine('가장 높은 별점', st.favorite, st.favorite ? ' ★' + Number(st.favorite.rating) : '')}
+            ${bookLine('가장 두꺼운 책', st.thickest, st.thickest ? ` ${st.thickest.totalPages}p` : '')}
+          </div>` : ''}
+          ${n ? `<div><div class="text-[11px] font-semibold text-[#3E3A35] mb-1">완독한 책</div><ul>${listHtml}</ul></div>`
+              : `<p class="text-xs text-[#8A847C] text-center py-2">${recapYear}년에 완독한 책이 아직 없어요.</p>`}
+          <p class="text-[10px] text-[#9C958B]">완독일은 그 책을 마지막으로 읽은 날 기준이에요. 기록이 없으면 마지막 메모 날짜나 등록일로 셈해요.</p>`;
+      }
+      function openRecap(y) {
+        recapYear = y || new Date().getFullYear();
+        renderRecap();
+        openModal(document.getElementById('recapModal'));
+      }
+
+      // ===== 공유 카드 이미지 (완독 · 문장 · 결산) =====
+      var SHARE_W = 1080, SHARE_H = 1350;
+      var SHARE_SANS = "'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Noto Sans CJK KR', sans-serif";
+      var SHARE_SERIF = "Didot, 'Bodoni 72', Baskerville, 'Times New Roman', Georgia, serif";
+      var shareCardBlob = null, shareCardFileName = 'inward.png';
+      function shareGradientColors(bg) {
+        const m = String(bg || '').match(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g);
+        return m && m.length ? [m[0], m[1] || m[0]] : ['#3D352E', '#241F1B'];
+      }
+      function wrapCanvasText(ctx, text, maxWidth, maxLines) {
+        const words = String(text || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+        const lines = [];
+        let line = '';
+        words.forEach(w => {
+          const test = line ? `${line} ${w}` : w;
+          if (ctx.measureText(test).width <= maxWidth) { line = test; return; }
+          if (line) lines.push(line);
+          line = '';
+          if (ctx.measureText(w).width <= maxWidth) { line = w; return; }
+          let chunk = '';
+          for (const ch of w) {
+            if (ctx.measureText(chunk + ch).width > maxWidth && chunk) { lines.push(chunk); chunk = ch; } else chunk += ch;
+          }
+          line = chunk;
+        });
+        if (line) lines.push(line);
+        if (maxLines && lines.length > maxLines) {
+          const cut = lines.slice(0, maxLines);
+          let last = cut[maxLines - 1];
+          while (last.length > 1 && ctx.measureText(`${last}…`).width > maxWidth) last = last.slice(0, -1);
+          cut[maxLines - 1] = `${last}…`;
+          return cut;
+        }
+        return lines;
+      }
+      function drawSpacedText(ctx, text, x, y, spacing, align) {
+        const chars = [...String(text)];
+        const total = chars.reduce((w, ch) => w + ctx.measureText(ch).width, 0) + spacing * (chars.length - 1);
+        let cx = align === 'center' ? x - total / 2 : (align === 'right' ? x - total : x);
+        const prev = ctx.textAlign;
+        ctx.textAlign = 'left';
+        chars.forEach(ch => { ctx.fillText(ch, cx, y); cx += ctx.measureText(ch).width + spacing; });
+        ctx.textAlign = prev;
+      }
+      function shareFooterText() {
+        const host = (location && location.host) ? location.host : '';
+        const path = (location && location.pathname ? location.pathname : '').replace(/index\.html$/, '').replace(/\/+$/, '');
+        return host ? `INWARD · ${host}${path}` : 'INWARD · 독서 기록';
+      }
+      function drawShareFrame(ctx, label) {
+        const g = ctx.createLinearGradient(0, 0, 0, SHARE_H);
+        g.addColorStop(0, '#1A1B20');
+        g.addColorStop(1, '#0E0F12');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, SHARE_W, SHARE_H);
+        ctx.strokeStyle = 'rgba(213, 181, 123, 0.38)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(48, 48, SHARE_W - 96, SHARE_H - 96);
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = '#D5B57B';
+        ctx.font = `600 32px ${SHARE_SERIF}`;
+        drawSpacedText(ctx, 'INWARD', 100, 136, 12, 'left');
+        ctx.fillStyle = 'rgba(245, 242, 236, 0.55)';
+        ctx.font = `600 24px ${SHARE_SANS}`;
+        drawSpacedText(ctx, label, SHARE_W - 100, 134, 3, 'right');
+        ctx.fillStyle = 'rgba(245, 242, 236, 0.42)';
+        ctx.font = `500 24px ${SHARE_SANS}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(shareFooterText(), SHARE_W / 2, SHARE_H - 92);
+        ctx.textAlign = 'left';
+      }
+      function drawFinishCard(ctx, book) {
+        drawShareFrame(ctx, 'FINISHED · 완독');
+        // 가짜 양장 표지 (원격 표지 이미지는 쓰지 않아요: 캔버스를 저장할 수 없게 돼요)
+        const cw = 340, ch = 490, cx = (SHARE_W - cw) / 2, cy = 200;
+        const [c1, c2] = shareGradientColors(book.coverBg);
+        const cg = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch);
+        cg.addColorStop(0, c1);
+        cg.addColorStop(1, c2);
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+        ctx.shadowBlur = 40;
+        ctx.shadowOffsetY = 18;
+        ctx.fillStyle = cg;
+        ctx.fillRect(cx, cy, cw, ch);
+        ctx.restore();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+        ctx.fillRect(cx, cy, 16, ch);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+        ctx.font = `700 40px ${SHARE_SANS}`;
+        wrapCanvasText(ctx, book.title, cw - 70, 5).forEach((l, i) => ctx.fillText(l, cx + 40, cy + 74 + i * 52));
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+        ctx.font = `500 24px ${SHARE_SANS}`;
+        ctx.fillText(wrapCanvasText(ctx, book.author || '', cw - 70, 1)[0] || '', cx + 40, cy + ch - 36);
+
+        let y = cy + ch + 108;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#F5F2EC';
+        ctx.font = `700 54px ${SHARE_SANS}`;
+        wrapCanvasText(ctx, book.title, 860, 2).forEach(l => { ctx.fillText(l, SHARE_W / 2, y); y += 66; });
+        ctx.fillStyle = 'rgba(245, 242, 236, 0.62)';
+        ctx.font = `500 28px ${SHARE_SANS}`;
+        const fin = getFinishDateKey(book);
+        const meta = [book.author || '', fin ? `${fin.replace(/-/g, '.')} 완독` : '', `${Number(book.totalPages) || 0}쪽`].filter(Boolean).join('  ·  ');
+        ctx.fillText(wrapCanvasText(ctx, meta, 880, 1)[0] || '', SHARE_W / 2, y + 4);
+        y += 70;
+        const rating = Math.round(Number(book.rating) || 0);
+        if (rating >= 1 && rating <= 5) {
+          ctx.font = `400 50px ${SHARE_SANS}`;
+          ctx.fillStyle = '#D5B57B';
+          drawSpacedText(ctx, '★'.repeat(rating) + '☆'.repeat(5 - rating), SHARE_W / 2, y, 8, 'center');
+          y += 70;
+        }
+        const quoteMemo = (book.memos || []).find(m => m.quote);
+        const line = book.review ? String(book.review) : (quoteMemo ? `“${quoteMemo.quote}”` : '');
+        if (line && y < SHARE_H - 170) {
+          ctx.fillStyle = 'rgba(245, 242, 236, 0.85)';
+          ctx.font = `500 32px ${SHARE_SANS}`;
+          const maxLines = Math.max(1, Math.floor((SHARE_H - 160 - y) / 46));
+          wrapCanvasText(ctx, line, 820, Math.min(3, maxLines)).forEach(l => { ctx.fillText(l, SHARE_W / 2, y); y += 46; });
+        }
+        ctx.textAlign = 'left';
+      }
+      function drawQuoteCard(ctx, book, memo) {
+        drawShareFrame(ctx, '❝ 문장');
+        const text = String(memo.quote || memo.text || '').trim();
+        let size = 54, lines = [];
+        for (; size >= 34; size -= 4) {
+          ctx.font = `600 ${size}px ${SHARE_SANS}`;
+          lines = wrapCanvasText(ctx, text, 840);
+          if (lines.length * size * 1.5 <= 720) break;
+        }
+        ctx.font = `600 ${Math.max(34, size)}px ${SHARE_SANS}`;
+        lines = wrapCanvasText(ctx, text, 840, Math.floor(720 / (Math.max(34, size) * 1.5)));
+        const lh = Math.round(Math.max(34, size) * 1.5);
+        ctx.fillStyle = 'rgba(213, 181, 123, 0.9)';
+        ctx.font = `400 180px ${SHARE_SERIF}`;
+        ctx.fillText('“', 100, 330);
+        ctx.font = `600 ${Math.max(34, size)}px ${SHARE_SANS}`;
+        ctx.fillStyle = '#F5F2EC';
+        let y = 400;
+        lines.forEach(l => { ctx.fillText(l, 120, y); y += lh; });
+        y += 40;
+        ctx.fillStyle = '#C6A46C';
+        ctx.fillRect(120, y, 80, 3);
+        y += 66;
+        ctx.fillStyle = '#F5F2EC';
+        ctx.font = `700 34px ${SHARE_SANS}`;
+        ctx.fillText(wrapCanvasText(ctx, `『${book.title}』`, 840, 1)[0], 120, y);
+        y += 48;
+        ctx.fillStyle = 'rgba(245, 242, 236, 0.6)';
+        ctx.font = `500 28px ${SHARE_SANS}`;
+        ctx.fillText(wrapCanvasText(ctx, [book.author || '', memo.page ? `p.${memo.page}` : ''].filter(Boolean).join(' · '), 840, 1)[0] || '', 120, y);
+      }
+      function drawRecapCard(ctx, st) {
+        drawShareFrame(ctx, `${st.year} RECAP`);
+        const n = st.finished.length;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(245, 242, 236, 0.7)';
+        ctx.font = `600 36px ${SHARE_SANS}`;
+        ctx.fillText(`${st.year}년의 독서`, SHARE_W / 2, 270);
+        ctx.fillStyle = '#EAD3A5';
+        ctx.font = `400 230px ${SHARE_SERIF}`;
+        const numW = ctx.measureText(String(n)).width;
+        ctx.fillText(String(n), SHARE_W / 2 - 30, 500);
+        ctx.fillStyle = '#F5F2EC';
+        ctx.font = `700 48px ${SHARE_SANS}`;
+        ctx.textAlign = 'left';
+        ctx.fillText('권', SHARE_W / 2 - 30 + numW / 2 + 14, 500);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(245, 242, 236, 0.62)';
+        ctx.font = `500 30px ${SHARE_SANS}`;
+        ctx.fillText(st.goal ? `목표 ${st.goal}권 중 ${Math.round((n / st.goal) * 100)}%` : '완독한 책', SHARE_W / 2, 566);
+        const cells = [['읽은 쪽수', `${st.pages.toLocaleString()}p`], ['독서 시간', formatHoursKo(st.seconds)], ['읽은 날', `${st.readDays}일`], ['모은 문장', `${st.quotes}개`]];
+        cells.forEach(([label, value], i) => {
+          const x = 120 + (i % 2) * 420, y = 650 + Math.floor(i / 2) * 150;
+          ctx.textAlign = 'left';
+          ctx.strokeStyle = 'rgba(213, 181, 123, 0.28)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x, y, 400, 128);
+          ctx.fillStyle = 'rgba(245, 242, 236, 0.55)';
+          ctx.font = `500 24px ${SHARE_SANS}`;
+          ctx.fillText(label, x + 28, y + 46);
+          ctx.fillStyle = '#F5F2EC';
+          ctx.font = `700 40px ${SHARE_SANS}`;
+          ctx.fillText(value, x + 28, y + 100);
+        });
+        const maxM = Math.max(1, ...st.months);
+        const bx = 120, by = 990, bw = 840, bh = 110, gap = 12, colW = (bw - gap * 11) / 12;
+        st.months.forEach((c, i) => {
+          const h = c ? Math.max(10, Math.round((c / maxM) * bh)) : 4;
+          ctx.fillStyle = c ? '#C6A46C' : 'rgba(245, 242, 236, 0.16)';
+          ctx.fillRect(bx + i * (colW + gap), by + bh - h, colW, h);
+        });
+        ctx.fillStyle = 'rgba(245, 242, 236, 0.45)';
+        ctx.font = `500 20px ${SHARE_SANS}`;
+        ctx.textAlign = 'center';
+        [1, 6, 12].forEach(mn => ctx.fillText(`${mn}월`, bx + (mn - 1) * (colW + gap) + colW / 2, by + bh + 34));
+        const fav = st.favorite || st.thickest;
+        if (fav) {
+          ctx.fillStyle = 'rgba(245, 242, 236, 0.8)';
+          ctx.font = `600 28px ${SHARE_SANS}`;
+          const lead = st.favorite ? '올해의 책' : '가장 두꺼운 책';
+          ctx.fillText(wrapCanvasText(ctx, `${lead}  『${fav.title}』`, 860, 1)[0], SHARE_W / 2, 1196);
+        }
+        ctx.textAlign = 'left';
+      }
+      async function openShareCard(kind, payload) {
+        const modal = document.getElementById('shareCardModal');
+        const canvas = document.createElement('canvas');
+        canvas.width = SHARE_W;
+        canvas.height = SHARE_H;
+        const ctx = canvas.getContext && canvas.getContext('2d');
+        if (!modal || !ctx) { showToast('이 브라우저에서는 공유 이미지를 만들 수 없어요'); return; }
+        try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+        const stamp = getDateKey(0);
+        if (kind === 'finish') {
+          drawFinishCard(ctx, payload.book);
+          shareCardFileName = `inward-finished-${stamp}.png`;
+          document.getElementById('shareCardNote').textContent = '카드에는 책 정보와 별점·한줄평(없으면 첫 원문 문장)만 들어가요. 내 생각 메모는 들어가지 않아요.';
+        } else if (kind === 'quote') {
+          drawQuoteCard(ctx, payload.book, payload.memo);
+          shareCardFileName = `inward-quote-${stamp}.png`;
+          document.getElementById('shareCardNote').textContent = '카드에는 고른 원문 문장과 책 정보만 들어가요. 내 생각 메모는 들어가지 않아요.';
+        } else {
+          drawRecapCard(ctx, payload.stats);
+          shareCardFileName = `inward-recap-${payload.stats.year}.png`;
+          document.getElementById('shareCardNote').textContent = '카드에는 권수·쪽수·시간 같은 합계와 책 제목 하나만 들어가요.';
+        }
+        let url = '';
+        try { url = canvas.toDataURL('image/png'); } catch (e) { url = ''; }
+        if (!url || url === 'data:,') { showToast('공유 이미지를 만들지 못했어요'); return; }
+        shareCardBlob = await new Promise(resolve => {
+          try { canvas.toBlob(b => resolve(b), 'image/png'); } catch (e) { resolve(null); }
+        });
+        document.getElementById('shareCardImg').src = url;
+        openModal(modal);
+      }
+      function downloadShareCard() {
+        if (!shareCardBlob) { showToast('이미지를 다시 만들어 주세요'); return; }
+        const a = document.createElement('a');
+        const href = URL.createObjectURL(shareCardBlob);
+        a.href = href;
+        a.download = shareCardFileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(href), 4000);
+        showToast('이미지를 저장했어요');
+      }
+      async function sendShareCard() {
+        if (!shareCardBlob) { showToast('이미지를 다시 만들어 주세요'); return; }
+        let file = null;
+        try { file = new File([shareCardBlob], shareCardFileName, { type: 'image/png' }); } catch (e) { file = null; }
+        if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+          try { await navigator.share({ files: [file], title: 'INWARD' }); }
+          catch (e) { if (!e || e.name !== 'AbortError') downloadShareCard(); }
+        } else {
+          downloadShareCard();
+        }
+      }
+
       async function copyPlainText(text, successMsg) {
         try {
           await navigator.clipboard.writeText(text);
@@ -1829,6 +2314,7 @@ ${memoText}
         });
         const total = books.reduce((s, b) => s + (Number(b.currentPage) || 0), 0);
         document.getElementById('summaryStats').textContent = `총 ${books.length}권 · 누적 ${total.toLocaleString()}p 읽음`;
+        renderYearGoalRow();
       }
 
       function getPercent(book) {
@@ -2483,6 +2969,7 @@ ${memoText}
                     <span class="text-[#8C6B35] font-semibold">p.${escapeHtml(m.page)}${m.quote ? ' · ❝ 원문' : ''}${m.durationMin ? ` · ${escapeHtml(m.durationMin)}분` : ''}</span>
                     <div class="flex items-center gap-2">
                       <span>${escapeHtml(m.date)}</span>
+                      ${m.quote ? `<button type="button" data-share-quote="${escapeHtml(book.id)}" data-memo-idx="${idx}" class="text-[#8C6B35] hover:underline">공유</button>` : ''}
                       <button type="button" data-delete-memo="${idx}" class="text-[#8A847C] hover:text-rose-500">삭제</button>
                     </div>
                   </div>
@@ -2546,6 +3033,8 @@ ${memoText}
             <h3 class="text-xs font-semibold text-[#736E67]">책 소개</h3>
             <p class="text-xs text-[#3E3A35] leading-relaxed">${escapeHtml(book.description || '등록된 책 소개가 없습니다.')}</p>
           </div>
+
+          ${book.status === 'completed' ? `<button type="button" data-share-finish="${escapeHtml(book.id)}" class="w-full py-2.5 rounded-xl bg-[#141416] text-[#F5F2EC] text-xs font-bold hover:bg-[#27272C] transition">완독 카드 만들기 · 공유</button>` : ''}
 
           <div class="space-y-2.5 pt-2 border-t border-[#DFD8CA]">
             <div class="flex items-center justify-between gap-2">
@@ -3107,6 +3596,74 @@ ${memoText}
         closeModal(goalModal);
         renderGoalAndHeatmap();
         showToast(`하루 목표를 ${dailyGoal}p로 변경했어요`);
+      });
+
+      // ===== 한 해 목표 · 결산 · 공유 카드 이벤트 =====
+      const yearGoalModal = document.getElementById('yearGoalModal');
+      let yearGoalPresetTarget = 'this';
+      document.getElementById('yearGoalBtn').addEventListener('click', () => {
+        const y = new Date().getFullYear();
+        const inDecember = new Date().getMonth() === 11;
+        document.getElementById('yearGoalLabelThis').textContent = `${y}년`;
+        document.getElementById('yearGoalLabelNext').textContent = `${y + 1}년`;
+        document.getElementById('yearGoalInputThis').value = getYearGoal(y) || '';
+        document.getElementById('yearGoalInputNext').value = getYearGoal(y + 1) || '';
+        document.getElementById('yearGoalNextWrap').classList.toggle('hidden', !inDecember);
+        yearGoalPresetTarget = inDecember ? 'next' : 'this';
+        openModal(yearGoalModal);
+      });
+      document.getElementById('yearGoalInputThis').addEventListener('focus', () => { yearGoalPresetTarget = 'this'; });
+      document.getElementById('yearGoalInputNext').addEventListener('focus', () => { yearGoalPresetTarget = 'next'; });
+      document.querySelectorAll('[data-year-goal-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = yearGoalPresetTarget === 'next' ? 'yearGoalInputNext' : 'yearGoalInputThis';
+          document.getElementById(id).value = btn.dataset.yearGoalPreset;
+        });
+      });
+      document.getElementById('cancelYearGoalBtn').addEventListener('click', () => closeModal(yearGoalModal));
+      document.getElementById('yearGoalForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const y = new Date().getFullYear();
+        setYearGoal(y, document.getElementById('yearGoalInputThis').value);
+        if (!document.getElementById('yearGoalNextWrap').classList.contains('hidden')) {
+          setYearGoal(y + 1, document.getElementById('yearGoalInputNext').value);
+        }
+        closeModal(yearGoalModal);
+        renderYearGoalRow();
+        const next = getYearGoal(y + 1), cur = getYearGoal(y);
+        showToast(next && !document.getElementById('yearGoalNextWrap').classList.contains('hidden')
+          ? `${y + 1}년 목표를 ${next}권으로 정했어요`
+          : (cur ? `${y}년 목표를 ${cur}권으로 정했어요` : '한 해 목표를 지웠어요'));
+      });
+      document.getElementById('openRecapBtn').addEventListener('click', () => openRecap());
+      document.getElementById('closeRecapBtn').addEventListener('click', () => closeModal(document.getElementById('recapModal')));
+      document.getElementById('recapPrevBtn').addEventListener('click', () => { recapYear -= 1; renderRecap(); });
+      document.getElementById('recapNextBtn').addEventListener('click', () => {
+        if (recapYear < new Date().getFullYear()) { recapYear += 1; renderRecap(); }
+      });
+      document.getElementById('recapBody').addEventListener('click', e => {
+        const b = e.target.closest('[data-recap-book]');
+        if (!b) return;
+        closeModal(document.getElementById('recapModal'));
+        openDetailModal(b.dataset.recapBook);
+      });
+      document.getElementById('recapShareBtn').addEventListener('click', () => openShareCard('recap', { stats: computeYearStats(recapYear) }));
+      document.getElementById('closeShareCardBtn').addEventListener('click', () => closeModal(document.getElementById('shareCardModal')));
+      document.getElementById('downloadShareCardBtn').addEventListener('click', downloadShareCard);
+      document.getElementById('sendShareCardBtn').addEventListener('click', sendShareCard);
+      document.addEventListener('click', e => {
+        const q = e.target.closest('[data-share-quote]');
+        if (q) {
+          const book = books.find(b => b.id === q.dataset.shareQuote);
+          const memo = book && (book.memos || [])[Number(q.dataset.memoIdx)];
+          if (memo && (memo.quote || memo.text)) openShareCard('quote', { book, memo });
+          return;
+        }
+        const f = e.target.closest('[data-share-finish]');
+        if (f) {
+          const book = books.find(b => b.id === f.dataset.shareFinish);
+          if (book) openShareCard('finish', { book });
+        }
       });
 
       // ===== 백업 / 복원 =====
@@ -4401,6 +4958,7 @@ ${memoText}
           <div class="flex items-center justify-between gap-2">
             <span class="text-[10px] font-semibold tracking-[0.15em] uppercase text-[#8A847C]">INWARD ECHO · 오늘의 되새김</span>
             <div class="flex items-center gap-1.5 shrink-0">
+              ${picked.memo.quote ? `<button type="button" data-share-quote="${escapeHtml(picked.book.id)}" data-memo-idx="${(picked.book.memos || []).indexOf(picked.memo)}" title="문장 카드로 공유" class="text-[11px] font-medium px-2 py-0.5 rounded-lg bg-[#EFEBE2] text-[#3E3A35] hover:text-[#141416] border border-[#DFD8CA] transition">공유</button>` : ''}
               <button type="button" id="echoShuffleBtn" title="다른 문장 보기" class="text-[11px] font-medium px-2 py-0.5 rounded-lg bg-[#EFEBE2] text-[#3E3A35] hover:text-[#141416] border border-[#DFD8CA] transition">↻ 다른 문장</button>
               <button type="button" id="echoOpenArchiveBtn" class="text-[11px] font-semibold text-[#8C6B35] hover:underline whitespace-nowrap">서랍(${all.length}) ›</button>
             </div>
@@ -4593,6 +5151,7 @@ ${memoText}
               ${e.text ? `<p class="text-xs text-[#3E3A35] whitespace-pre-line leading-relaxed">${escapeHtml(e.text)}</p>` : ''}
               ${tagsHtml}
               <div class="flex items-center justify-end gap-2 pt-1 border-t border-[#ECE7DD]">
+                ${e.quote ? `<button type="button" data-share-quote="${escapeHtml(e.book.id)}" data-memo-idx="${(e.book.memos || []).indexOf(e.memo)}" class="text-[11px] font-medium text-[#736E67] hover:text-[#141416] px-2 py-1 rounded-lg hover:bg-[#EAE4D8] transition">카드로 공유</button>` : ''}
                 <button type="button" data-copy-qidx="${idx}" class="text-[11px] font-medium text-[#736E67] hover:text-[#141416] px-2 py-1 rounded-lg hover:bg-[#EAE4D8] transition">문장 복사</button>
                 <button type="button" data-jump-book="${escapeHtml(e.book.id)}" class="text-[11px] font-semibold text-[#8C6B35] hover:underline px-2 py-1">책 상세 ›</button>
               </div>
