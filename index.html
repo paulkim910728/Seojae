@@ -487,6 +487,23 @@
     </div>
   </div>
 
+  <!-- Finish Rating Modal (완독 별점 · 한줄평) -->
+  <div id="finishRatingModal" data-modal class="fixed inset-0 z-50 hidden bg-[#141416]/35 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <form id="finishRatingForm" role="dialog" aria-modal="true" aria-labelledby="finishRatingTitle" class="w-full max-w-sm bg-white shadow-sm border border-[#DFD8CA] rounded-t-3xl sm:rounded-3xl p-5 space-y-4 animate-pop">
+      <div>
+        <div class="text-[10px] font-semibold tracking-[0.16em] uppercase text-[#8A847C]">FINISHED · 완독</div>
+        <h3 id="finishRatingTitle" class="text-base font-bold text-[#141416] mt-0.5 truncate">완독했어요</h3>
+        <p class="text-xs text-[#736E67] mt-0.5">별점과 한 줄을 남기면 완독 서가에 함께 꽂혀요.</p>
+      </div>
+      <div id="finishRatingStars" class="flex items-center justify-center gap-1.5" role="group" aria-label="별점"></div>
+      <input id="finishReviewInput" type="text" maxlength="60" placeholder="이 책을 한 줄로 남긴다면 (선택)" class="w-full bg-[#F6F3ED] border border-[#DFD8CA] rounded-xl px-3.5 py-2.5 text-sm text-[#141416] placeholder-[#9C958B] focus:outline-none focus:border-[#8C6B35]" />
+      <div class="flex gap-2">
+        <button id="skipFinishRatingBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-[#EAE4D8] text-sm text-[#3E3A35] hover:text-[#141416] transition">나중에</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#141416] text-[#F5F2EC] text-sm font-bold hover:bg-[#27272C] transition">남기기</button>
+      </div>
+    </form>
+  </div>
+
   <!-- Direct Page Modal -->
   <div id="pageInputModal" data-modal class="fixed inset-0 z-50 hidden bg-[#141416]/35 backdrop-blur-sm flex items-center justify-center p-4">
     <form id="directPageForm" role="dialog" aria-modal="true" aria-label="페이지 직접 입력" class="w-full max-w-xs bg-white shadow-sm border border-[#DFD8CA] rounded-2xl p-5 space-y-4 animate-pop">
@@ -1109,6 +1126,7 @@
           total_pages: Math.max(1, Math.round(Number(b.totalPages) || 1)),
           current_page: Math.max(0, Math.round(Number(b.currentPage) || 0)),
           started_at: toIsoDate(b.startDate),
+          // 'dropped'(중단)은 DB status 칸에는 'reading'으로 두고 plan.dropped로 구분해요 (기존 status 제약과 호환)
           status: ['reading', 'completed', 'want'].includes(b.status) ? b.status : 'reading',
           cover_bg: b.coverBg || '',
           cover_url: b.coverUrl || '',
@@ -1117,7 +1135,8 @@
             mode: plan.mode === 'deep' ? 'deep' : 'speed',
             dailyTargetPages: Math.max(5, Math.min(300, Number(plan.dailyTargetPages) || 25)),
             dailyTargetMinutes: Math.max(5, Math.min(300, Number(plan.dailyTargetMinutes) || 25)),
-            templateType: ['classic', 'essay', 'action'].includes(plan.templateType) ? plan.templateType : 'classic'
+            templateType: ['classic', 'essay', 'action'].includes(plan.templateType) ? plan.templateType : 'classic',
+            ...bookExtrasForPlan(b)
           },
           deleted_at: null,
           updated_at: new Date().toISOString()
@@ -1163,13 +1182,14 @@
           totalPages: Math.max(1, Number(r.total_pages) || 1),
           currentPage: Math.max(0, Number(r.current_page) || 0),
           startDate: fromIsoDate(r.started_at || ''),
-          status: ['reading', 'completed', 'want'].includes(r.status) ? r.status : 'reading',
+          status: r.plan && r.plan.dropped ? 'dropped' : (['reading', 'completed', 'want'].includes(r.status) ? r.status : 'reading'),
+          ...readBookExtrasFromPlan(r.plan),
           coverBg: r.cover_bg || 'linear-gradient(145deg, #1b5e4a 0%, #0f2e25 100%)',
           coverUrl: r.cover_url || '',
           description: r.description || '',
           memos: Array.isArray(memosList) ? memosList : [],
           plan: r.plan && typeof r.plan === 'object'
-            ? r.plan
+            ? stripBookExtrasFromPlan(r.plan)
             : { mode: 'speed', dailyTargetPages: 25, dailyTargetMinutes: 25, templateType: 'classic' }
         };
       }
@@ -1852,7 +1872,12 @@ ${memoText}
 
         if (clamped >= max) {
           book.status = 'completed';
-          if (prevStatus !== 'completed' && !silent) showToast(`"${book.title}" 완독! 읽은 책으로 이동했어요`);
+          if (prevStatus !== 'completed' && !silent) {
+            showToast(`"${book.title}" 완독! 읽은 책으로 이동했어요`);
+            openFinishRatingModal(book.id);
+          }
+        } else if (book.status === 'dropped' && pageDelta > 0) {
+          book.status = 'reading';
         } else if (clamped > 0 && book.status === 'want') {
           book.status = 'reading';
           if (!book.startDate) book.startDate = getTodayStr();
@@ -1872,8 +1897,101 @@ ${memoText}
         if (slider) slider.value = clamped;
       }
 
+      // ===== 별점 · 한줄평 · 중단한 책 =====
+      function normalizeRating(v) {
+        const n = Math.round(Number(v) || 0);
+        return n >= 1 && n <= 5 ? n : 0;
+      }
+      function normalizeReview(v) {
+        return String(v || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+      }
+      function bookExtrasForPlan(b) {
+        const rating = normalizeRating(b.rating);
+        const review = normalizeReview(b.review);
+        return {
+          ...(rating ? { rating } : {}),
+          ...(review ? { review } : {}),
+          ...(b.status === 'dropped' ? { dropped: true } : {})
+        };
+      }
+      function readBookExtrasFromPlan(plan) {
+        if (!plan || typeof plan !== 'object') return {};
+        const rating = normalizeRating(plan.rating);
+        const review = normalizeReview(plan.review);
+        return { ...(rating ? { rating } : {}), ...(review ? { review } : {}) };
+      }
+      function stripBookExtrasFromPlan(plan) {
+        const { rating, review, dropped, ...rest } = plan;
+        return rest;
+      }
+      function starsText(rating) {
+        const r = normalizeRating(rating);
+        return r ? '★'.repeat(r) + '☆'.repeat(5 - r) : '';
+      }
+      function statusShortKo(st) {
+        if (st === 'completed') return '완독';
+        if (st === 'reading') return '읽는 중';
+        if (st === 'dropped') return '중단';
+        return '찜';
+      }
+      function starButtonsHtml(rating, attr) {
+        const r = normalizeRating(rating);
+        return [1, 2, 3, 4, 5].map(n => `<button type="button" ${attr}="${n}" aria-label="${n}점" aria-pressed="${n <= r ? 'true' : 'false'}" class="text-2xl leading-none px-0.5 transition active:scale-90 ${n <= r ? 'text-[#C6A46C]' : 'text-[#DFD8CA]'}">★</button>`).join('');
+      }
+      function setBookRating(book, rating, review) {
+        book.rating = normalizeRating(rating);
+        if (!book.rating) delete book.rating;
+        if (review !== undefined) {
+          book.review = normalizeReview(review);
+          if (!book.review) delete book.review;
+        }
+        saveBooks();
+        upsertBookToDb(book);
+      }
+
+      let finishRatingBookId = null;
+      let finishRatingValue = 0;
+      function renderFinishStars() {
+        const wrap = document.getElementById('finishRatingStars');
+        if (!wrap) return;
+        wrap.innerHTML = starButtonsHtml(finishRatingValue, 'data-finish-rate');
+      }
+      function openFinishRatingModal(bookId) {
+        const book = books.find(b => b.id === bookId);
+        const modal = document.getElementById('finishRatingModal');
+        if (!book || !modal) return;
+        finishRatingBookId = bookId;
+        finishRatingValue = normalizeRating(book.rating);
+        document.getElementById('finishRatingTitle').textContent = `『${book.title}』 완독했어요`;
+        document.getElementById('finishReviewInput').value = book.review || '';
+        renderFinishStars();
+        openModal(modal);
+      }
+      document.getElementById('finishRatingStars').addEventListener('click', e => {
+        const btn = e.target.closest('[data-finish-rate]');
+        if (!btn) return;
+        const n = Number(btn.dataset.finishRate);
+        finishRatingValue = finishRatingValue === n ? 0 : n;
+        renderFinishStars();
+      });
+      document.getElementById('skipFinishRatingBtn').addEventListener('click', () => {
+        closeModal(document.getElementById('finishRatingModal'));
+      });
+      document.getElementById('finishRatingForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const book = books.find(b => b.id === finishRatingBookId);
+        closeModal(document.getElementById('finishRatingModal'));
+        if (!book) return;
+        const review = document.getElementById('finishReviewInput').value;
+        if (!finishRatingValue && !normalizeReview(review)) return;
+        setBookRating(book, finishRatingValue, review);
+        renderView();
+        showToast('완독 기록을 남겼어요');
+      });
+
       function statusMeta(status) {
         if (status === 'completed') return ['완독', 'bg-emerald-50 text-emerald-700 border-emerald-200'];
+        if (status === 'dropped') return ['중단', 'bg-[#EAE4D8] text-[#736E67] border-[#DFD8CA]'];
         if (status === 'reading') return ['읽는 중', 'bg-[#F4EEE2] text-[#8C6B35] border-[#DFD0B4]'];
         return ['읽고 싶음', 'bg-[#EFEBE2] text-[#736E67] border-[#DFD8CA]'];
       }
@@ -1982,7 +2100,7 @@ ${memoText}
             const w = Math.round(22 + ((pages - 80) / 720) * 12); // 22px ~ 34px
             const shortTitle = b.title.length > 7 ? b.title.slice(0, 7) : b.title;
             return `
-              <button type="button" data-shelf-book="${escapeHtml(b.id)}" title="${escapeHtml(b.title)} (${b.totalPages}p)"
+              <button type="button" data-shelf-book="${escapeHtml(b.id)}" title="${escapeHtml(b.title)} (${b.totalPages}p)${b.rating ? ' · ' + starsText(b.rating) : ''}"
                 class="spine-btn relative rounded-t-[4px] flex flex-col items-center justify-between py-2 px-0.5 shadow-md overflow-hidden shrink-0 cursor-pointer border border-white/10"
                 style="width:${w}px; height:${h}px; background:${pal.bg}; color:${pal.fg}; box-shadow: inset 0 2px 0 rgba(234,212,172,0.45), 0 3px 8px rgba(10,11,13,0.18);">
                 <span class="w-3/5 h-px opacity-60 bg-current shrink-0"></span>
@@ -2171,7 +2289,10 @@ ${memoText}
           const [statusLabel, statusClass] = statusMeta(book.status);
           const id = escapeHtml(book.id);
           const btn = 'px-2 sm:px-2.5 py-1.5 rounded-lg bg-[#EFEBE2] hover:bg-[#EFE6D5] active:scale-95 text-[11px] sm:text-xs font-semibold text-[#2E2A26] transition whitespace-nowrap shrink-0';
-          const courseBadge = plan.mode === 'deep'
+          const cardRating = (book.status === 'completed' || book.status === 'dropped') ? normalizeRating(book.rating) : 0;
+          const courseBadge = cardRating
+            ? `<span class="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#F4EEE2] text-[#8C6B35] border border-[#DFD0B4]" aria-label="별점 ${cardRating}점">★ ${cardRating}</span>`
+            : plan.mode === 'deep'
             ? `<span class="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#EFEBE2] text-[#3E3A35] border border-[#DFD8CA]">🧠 사색·${plan.dailyTargetMinutes}분</span>`
             : `<span class="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#F4EEE2] text-[#8C6B35] border border-[#DFD0B4]">⚡ 속도·${plan.dailyTargetPages}p</span>`;
           const sliderTrack = isDarkTheme
@@ -2390,6 +2511,19 @@ ${memoText}
             </div>
           </div>
 
+          <div class="bg-[#F6F3ED] border border-[#DFD8CA] rounded-2xl p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-[#141416]">⭐ 내 평가</span>
+              ${book.status === 'reading' ? '<button type="button" id="detailDropBtn" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-white text-[#736E67] border border-[#DFD8CA] hover:text-[#141416] transition">읽기 중단</button>' : ''}
+              ${book.status === 'dropped' ? '<button type="button" id="detailResumeBtn" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-[#F4EEE2] text-[#8C6B35] border border-[#DFD0B4] hover:bg-[#EFE6D5] transition">다시 읽기</button>' : ''}
+            </div>
+            <div class="flex items-center gap-0.5" role="group" aria-label="별점">${starButtonsHtml(book.rating, 'data-detail-rate')}</div>
+            <form id="detailReviewForm" class="flex gap-2">
+              <input id="detailReviewInput" type="text" maxlength="60" value="${escapeHtml(book.review || '')}" placeholder="한 줄로 남기는 이 책 (선택)" class="flex-1 min-w-0 bg-white border border-[#DFD8CA] rounded-lg px-2.5 py-1.5 text-xs text-[#141416] placeholder-[#9C958B] focus:outline-none focus:border-[#8C6B35]" />
+              <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#EFEBE2] text-[#8C6B35] border border-[#DFD0B4] text-xs font-semibold hover:bg-[#EFE6D5] transition whitespace-nowrap">저장</button>
+            </form>
+          </div>
+
           <button type="button" id="detailStartFocusBtn" class="w-full py-2.5 rounded-xl bg-[#EFE6D5] text-[#8C6B35] border border-[#D4BC91] text-xs font-bold hover:bg-[#EFE6D5] transition">⏱ 이 책으로 독서 모드 시작하기 (타이머 · 속도 측정)</button>
 
           <div class="bg-[#F6F3ED] border border-[#DFD8CA] rounded-2xl p-3 space-y-2.5">
@@ -2439,6 +2573,39 @@ ${memoText}
         document.getElementById('detailObsidianBtn').addEventListener('click', () => {
           closeModal(detailModal);
           openObsidianModal('single', book.id);
+        });
+        document.querySelectorAll('[data-detail-rate]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const n = Number(btn.dataset.detailRate);
+            setBookRating(book, normalizeRating(book.rating) === n ? 0 : n);
+            renderView();
+            renderDetailBody(book);
+          });
+        });
+        document.getElementById('detailReviewForm').addEventListener('submit', e => {
+          e.preventDefault();
+          setBookRating(book, book.rating, document.getElementById('detailReviewInput').value);
+          renderView();
+          renderDetailBody(book);
+          showToast(book.review ? '한줄평을 저장했어요' : '한줄평을 지웠어요');
+        });
+        const detailDropBtn = document.getElementById('detailDropBtn');
+        if (detailDropBtn) detailDropBtn.addEventListener('click', () => {
+          book.status = 'dropped';
+          saveBooks();
+          upsertBookToDb(book);
+          renderView();
+          renderDetailBody(book);
+          showToast('중단한 책으로 옮겼어요. 전체 탭에서 볼 수 있어요');
+        });
+        const detailResumeBtn = document.getElementById('detailResumeBtn');
+        if (detailResumeBtn) detailResumeBtn.addEventListener('click', () => {
+          book.status = 'reading';
+          saveBooks();
+          upsertBookToDb(book);
+          renderView();
+          renderDetailBody(book);
+          showToast('다시 읽는 중으로 옮겼어요');
         });
 
         document.querySelectorAll('[data-plan-mode]').forEach(btn => {
@@ -2973,7 +3140,7 @@ ${memoText}
         let d;
         try { d = JSON.parse(raw); } catch (e) { return null; }
         if (!d || !['seojae', 'inward'].includes(d.app) || !Array.isArray(d.books)) return null;
-        const okStatus = ['reading', 'completed', 'want'];
+        const okStatus = ['reading', 'completed', 'want', 'dropped'];
         const bs = d.books.filter(b => b && typeof b.title === 'string' && Number(b.totalPages) > 0).map((b, i) => {
           const total = Math.round(Number(b.totalPages));
           const plan = b.plan && typeof b.plan === 'object' ? {
@@ -2992,6 +3159,8 @@ ${memoText}
             currentPage: Math.max(0, Math.min(total, Math.round(Number(b.currentPage) || 0))),
             startDate: String(b.startDate || ''),
             status: okStatus.includes(b.status) ? b.status : 'reading',
+            ...(normalizeRating(b.rating) ? { rating: normalizeRating(b.rating) } : {}),
+            ...(normalizeReview(b.review) ? { review: normalizeReview(b.review) } : {}),
             coverBg: /^linear-gradient\(/.test(String(b.coverBg || '')) ? String(b.coverBg) : '',
             coverUrl: /^https?:\/\//i.test(String(b.coverUrl || '')) ? String(b.coverUrl) : '',
             description: String(b.description || ''),
@@ -3851,6 +4020,7 @@ ${memoText}
       function statusToKo(st) {
         if (st === 'completed') return '완독';
         if (st === 'want') return '읽고 싶은 책';
+        if (st === 'dropped') return '중단';
         return '읽는 중';
       }
 
@@ -3878,6 +4048,8 @@ ${memoText}
           if (book.isbn) lines.push(`isbn: ${yamlEscape(book.isbn)}`);
           lines.push(`status: ${yamlEscape(statusToKo(book.status))}`);
           lines.push(`progress: ${pct}`);
+          if (normalizeRating(book.rating)) lines.push(`rating: ${normalizeRating(book.rating)}`);
+          if (normalizeReview(book.review)) lines.push(`review: ${yamlEscape(normalizeReview(book.review))}`);
           lines.push(`pages: "${cur}/${total}"`);
           lines.push(`course: ${yamlEscape(courseText)}`);
           if (book.startDate) lines.push(`start_date: ${yamlEscape(book.startDate)}`);
@@ -3894,6 +4066,9 @@ ${memoText}
         lines.push(`> [!info] 독서 현황`);
         lines.push(`> - **저자**: ${book.author || '-'}${book.publisher ? ' · ' + book.publisher : ''}`);
         lines.push(`> - **진행률**: ${cur} / ${total}p (${pct}%) · ${statusToKo(book.status)}`);
+        if (normalizeRating(book.rating) || normalizeReview(book.review)) {
+          lines.push(`> - **내 평가**: ${[starsText(book.rating), normalizeReview(book.review)].filter(Boolean).join(' · ')}`);
+        }
         lines.push(`> - **독서 코스**: ${courseText}`);
         if (book.startDate) lines.push(`> - **시작일**: ${book.startDate}`);
         lines.push('');
@@ -3999,7 +4174,7 @@ ${memoText}
             const memos = Array.isArray(b.memos) ? [...b.memos].sort((a, c) => (Number(a.page) || 0) - (Number(c.page) || 0)) : [];
             if (idx > 0) lines.push('---', '');
             lines.push(`## [[${sanitizeObsidianFilename(b.title)}]]`);
-            lines.push(`- **저자**: ${b.author || '-'} · **진행률**: ${cur}/${total}p (${pct}%) · **상태**: ${statusToKo(b.status)}`);
+            lines.push(`- **저자**: ${b.author || '-'} · **진행률**: ${cur}/${total}p (${pct}%) · **상태**: ${statusToKo(b.status)}${normalizeRating(b.rating) ? ' · **별점**: ' + starsText(b.rating) : ''}`);
             lines.push('');
             if (memos.length === 0) {
               lines.push('_메모 없음_');
@@ -4220,7 +4395,7 @@ ${memoText}
         const picked = pool[(seed + echoShuffleOffset) % pool.length];
         const primaryLine = picked.quote || picked.text;
         const secondaryNote = picked.quote && picked.text ? picked.text : '';
-        const statusTxt = picked.book.status === 'completed' ? '완독' : (picked.book.status === 'reading' ? '읽는 중' : '찜');
+        const statusTxt = statusShortKo(picked.book.status);
 
         el.innerHTML = `
           <div class="flex items-center justify-between gap-2">
@@ -4396,7 +4571,7 @@ ${memoText}
         }
 
         listWrap.innerHTML = filtered.map((e, idx) => {
-          const stLabel = e.book.status === 'completed' ? '완독' : (e.book.status === 'reading' ? '읽는 중' : '찜');
+          const stLabel = statusShortKo(e.book.status);
           const tagsHtml = e.tags.length > 0
             ? `<div class="flex flex-wrap gap-1 pt-1">${e.tags.map(t => `<span class="text-[10px] px-1.5 py-0.5 rounded bg-white text-[#8C6B35] border border-[#DFD0B4]">${escapeHtml(t)}</span>`).join('')}</div>`
             : '';
