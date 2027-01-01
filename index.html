@@ -115,6 +115,25 @@
     html.dark .border-rose-200 { border-color: rgba(251, 113, 133, 0.3) !important; }
     html.dark .text-rose-700 { color: #FDA4AF !important; }
     html.dark .bg-\[\#141416\]\/45, html.dark .bg-\[\#141416\]\/35 { background-color: rgba(5, 6, 8, 0.78) !important; }
+
+    /* === v0.9.1 Thumb-Only Pointer Slider & Undo Toast === */
+    .detail-thumb-visual {
+      width: 22px; height: 22px; border-radius: 50%;
+      background: #141416; border: 2.5px solid #D5B57B;
+      box-shadow: 0 3px 10px rgba(20, 20, 22, 0.28);
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .detail-thumb-dragging .detail-thumb-visual {
+      transform: scale(1.18);
+      box-shadow: 0 4px 14px rgba(198, 164, 108, 0.55);
+    }
+    html.dark .detail-thumb-visual {
+      background: #EAD3A5 !important; border-color: #111215 !important;
+      box-shadow: 0 3px 12px rgba(213, 181, 123, 0.45) !important;
+    }
+    html.dark #toastUndoBtn {
+      background: #EAD3A5 !important; color: #111215 !important;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col items-center bg-[#F6F3ED] text-[#141416]">
@@ -374,9 +393,10 @@
     </section>
   </div>
 
-  <div id="toast" role="status" aria-live="polite" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] hidden px-4 py-2.5 rounded-full bg-[#141416] border border-[#C6A46C]/40 text-white text-xs font-semibold shadow-lg flex items-center gap-2 max-w-[90vw]">
+  <div id="toast" role="status" aria-live="polite" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] hidden px-4 py-2.5 rounded-full bg-[#141416] border border-[#C6A46C]/40 text-white text-xs font-semibold shadow-lg flex items-center gap-2.5 max-w-[92vw]">
     <span class="w-2 h-2 rounded-full bg-[#C6A46C] shrink-0"></span>
     <span id="toastMsg" class="truncate"></span>
+    <button id="toastUndoBtn" type="button" class="hidden ml-0.5 px-2.5 py-0.5 rounded-full bg-[#C6A46C] text-[#141416] text-[11px] font-bold hover:brightness-110 active:scale-95 transition whitespace-nowrap shrink-0">되돌리기</button>
   </div>
 
   <!-- Floating Mini Timer Bar (visible on other tabs while timer is active) -->
@@ -724,10 +744,10 @@
             <span class="w-8 h-8 rounded-xl bg-[#EFEBE2] text-[#3E3A35] border border-[#DFD8CA] flex items-center justify-center text-xs font-bold shrink-0">i</span>
             <div>
               <div class="text-sm font-semibold text-[#141416]">버전 및 업데이트 이력</div>
-              <div id="menuVersionText" class="text-[11px] text-[#736E67]">현재 버전 v0.9.0</div>
+              <div id="menuVersionText" class="text-[11px] text-[#736E67]">현재 버전 v0.9.1</div>
             </div>
           </div>
-          <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#F4EEE2] text-[#8C6B35] border border-[#DFD0B4] whitespace-nowrap">v0.9.0</span>
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#F4EEE2] text-[#8C6B35] border border-[#DFD0B4] whitespace-nowrap">v0.9.1</span>
         </button>
 
         <div class="pt-2 border-t border-[#DFD8CA]">
@@ -943,9 +963,9 @@
         <div>
           <div class="flex items-center gap-2">
             <h2 class="text-base font-bold text-[#141416]">버전 정보</h2>
-            <span id="versionModalBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#141416] text-[#F5F2EC]">v0.9.0</span>
+            <span id="versionModalBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#141416] text-[#F5F2EC]">v0.9.1</span>
           </div>
-          <p id="versionMetaText" class="text-xs text-[#736E67] mt-0.5">빌드 2026-12-27 · 스키마 v3</p>
+          <p id="versionMetaText" class="text-xs text-[#736E67] mt-0.5">빌드 2027-01-01 · 스키마 v3</p>
         </div>
         <button id="closeVersionBtn" type="button" aria-label="닫기" class="p-1.5 rounded-xl text-[#736E67] hover:text-[#141416] hover:bg-[#EFE6D5]">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
@@ -957,10 +977,11 @@
 
   <script>
     (function () {
-      const APP_VERSION = 'v0.9.0';
-      const APP_BUILD_DATE = '2026-12-27';
+      const APP_VERSION = 'v0.9.1';
+      const APP_BUILD_DATE = '2027-01-01';
       const SCHEMA_VERSION = 3;
       const CHANGELOG = [
+        { version: 'v0.9.1', date: '2027-01-01', title: 'iPad 오터치 방지 (원 전용 드래그 & 4초 되돌리기)', items: ['메인 서재 책 카드의 슬라이더를 보기 전용 진행률 막대로 잠금 처리 — iPad 스크롤·터치 시 페이지 튐 원천 차단', '책 상세 화면에 커스텀 원(thumb) 전용 포인터 슬라이더 도입 — 막대 빈 곳 클릭은 무시하고 동그란 원을 누른 채 드래그할 때만 이동', '메인 카드의 원탭 버튼(-10/+1/+10/+30) 및 숫자 직접 입력은 그대로 유지', '페이지 변경 시 하단 알림에 4.5초 되돌리기(Undo) 버튼 제공 — 실수 시 이전 페이지와 오늘 독서량·클라우드까지 즉시 원복'] },
         { version: 'v0.9.0', date: '2026-12-27', title: 'INWARD 리브랜딩 · 7일 리듬 · 완독 서가 · 문장 서랍 & AI 리콜', items: ['글로벌 브랜드 INWARD 심볼·Didone 워드마크 및 Obsidian & Champagne Brass(Alabaster/Obsidian) 하이엔드 테마 적용', '12주 잔디 → 7일 리듬 바(월~일 캡슐 그래프 + 목표선) 및 완독 탭 전용 누적 완독 서가(양장 책등 선반) 신설', '책 카드 원탭 ❝ 문장 3초 북마크(원문·내 생각 분리) 및 홈/완독 탭 오늘의 되새김(INWARD ECHO) 카드 추가', '전체 서재 통합 문장 서랍(키워드·#태그·페이지 검색) + 내 문장에게 질문하기(Ask My Library AI 리콜) 추가', '옵시디언(.md) 추출 시 ❝ 원문 인용구와 ✍️ 내 생각 자동 구조화 및 Supabase memos.quote 클라우드 동기화'] },
         { version: 'v0.8.2', date: '2026-12-26', title: '모바일 UI 전면 정리 & Pretendard 글꼴 적용', items: ['Pretendard Variable 웹폰트 + word-break: keep-all로 한글·영문 가독성 및 줄바꿈 깨짐 해결', '상단 헤더 슬림화(서재 · 동기화 · 검색 · 설정 · 책 추가) 및 설정·도구 바텀시트 통합', '6개 탭(전체·읽는중·완독·찜·캘린더·타이머) 및 책 카드 하단 버튼 모바일 390px 무잘림 최적화', '최근 12주 독서 잔디 카드 폭 균등 정렬'] },
         { version: 'v0.8.1', date: '2026-12-26', title: '도서 검색 안정화 (Supabase Edge Function)', items: ['Google Books API 429 한도 초과 해결 — Supabase Edge Function(search-books) 프록시 연동', 'API 키 서버(Secrets) 안전 보관 + Open Library 자동 폴백', '검색 결과 하단에 직접 입력하기 버튼 상시 제공'] },
@@ -1727,12 +1748,34 @@ ${memoText}
         };
       }
 
-      function showToast(msg) {
+      let activeToastUndoFn = null;
+      const toastUndoBtnEl = document.getElementById('toastUndoBtn');
+      if (toastUndoBtnEl) {
+        toastUndoBtnEl.addEventListener('click', () => {
+          const fn = activeToastUndoFn;
+          activeToastUndoFn = null;
+          clearTimeout(toastTimer);
+          document.getElementById('toast').classList.add('hidden');
+          toastUndoBtnEl.classList.add('hidden');
+          if (typeof fn === 'function') fn();
+        });
+      }
+
+      function showToast(msg, opts) {
         const toast = document.getElementById('toast');
+        const undoBtn = document.getElementById('toastUndoBtn');
         document.getElementById('toastMsg').textContent = msg;
+        const hasUndo = Boolean(opts && typeof opts.undoAction === 'function');
+        activeToastUndoFn = hasUndo ? opts.undoAction : null;
+        if (undoBtn) undoBtn.classList.toggle('hidden', !hasUndo);
         toast.classList.remove('hidden');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toast.classList.add('hidden'), 2200);
+        const dur = (opts && opts.duration) ? opts.duration : (hasUndo ? 4500 : 2200);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+          if (undoBtn) undoBtn.classList.add('hidden');
+          activeToastUndoFn = null;
+        }, dur);
       }
 
       function escapeHtml(str) {
@@ -1792,26 +1835,33 @@ ${memoText}
         const max = Math.max(1, Number(book.totalPages) || 1);
         const v = Math.max(0, Math.min(max, Number(value) || 0));
         const pct = Math.min(100, Math.round((v / max) * 100));
-        const slider = card.querySelector('.book-slider');
-        if (slider) slider.style.background = (document.documentElement.classList.contains('dark') ? `linear-gradient(to right, #B89352 0%, #EAD3A5 ${pct}%, #262932 ${pct}%)` : `linear-gradient(to right, #B28C4E ${pct}%, #E7E1D6 ${pct}%)`);
+        const fill = card.querySelector('.book-prog-fill');
+        if (fill) fill.style.width = `${pct}%`;
         const pctEl = card.querySelector('.book-pct');
         if (pctEl) pctEl.textContent = `${pct}%`;
         const pageBtn = card.querySelector('.book-page-btn');
         if (pageBtn) pageBtn.textContent = `${v} / ${max}p`;
       }
 
-      function updateBookPage(bookId, newPage, silent) {
+      function updateBookPage(bookId, newPage, silent, opts) {
         const book = books.find(b => b.id === bookId);
         if (!book) return;
         const max = Math.max(1, Number(book.totalPages) || 1);
         const clamped = Math.max(0, Math.min(max, Math.round(Number(newPage) || 0)));
+        const beforePage = Number(book.currentPage) || 0;
         const prevStatus = book.status;
-        const pageDelta = clamped - (Number(book.currentPage) || 0);
+        const prevStartDate = book.startDate;
+        const pageDelta = clamped - beforePage;
+        const k = getDateKey(0);
+        const prevDailyPages = Number(dailyLogs[k]) || 0;
+        const prevDailyBook = dailyBooks[k];
+        const hadPrevDailyLog = Object.prototype.hasOwnProperty.call(dailyLogs, k);
+        const hadPrevDailyBook = Object.prototype.hasOwnProperty.call(dailyBooks, k);
+
         book.currentPage = clamped;
 
         if (pageDelta !== 0) {
-          const k = getDateKey(0);
-          dailyLogs[k] = Math.max(0, (Number(dailyLogs[k]) || 0) + pageDelta);
+          dailyLogs[k] = Math.max(0, prevDailyPages + pageDelta);
           if (pageDelta > 0) {
             dailyBooks[k] = book.id;
             saveDailyBooks();
@@ -1823,7 +1873,6 @@ ${memoText}
 
         if (clamped >= max) {
           book.status = 'completed';
-          if (prevStatus !== 'completed' && !silent) showToast(`"${book.title}" 완독! 읽은 책으로 이동했어요`);
         } else if (clamped > 0 && book.status === 'want') {
           book.status = 'reading';
           if (!book.startDate) book.startDate = getTodayStr();
@@ -1835,12 +1884,42 @@ ${memoText}
         upsertBookToDb(book);
         updateTabsAndSummary();
 
+        const undoAction = (pageDelta !== 0 && !(opts && opts.noUndo)) ? () => {
+          book.currentPage = beforePage;
+          book.status = prevStatus;
+          book.startDate = prevStartDate;
+          if (hadPrevDailyLog) dailyLogs[k] = prevDailyPages;
+          else delete dailyLogs[k];
+          if (hadPrevDailyBook) dailyBooks[k] = prevDailyBook;
+          else delete dailyBooks[k];
+          saveBooks();
+          saveDailyLogs();
+          saveDailyBooks();
+          upsertBookToDb(book);
+          upsertReadingLogToDb(k, Number(dailyLogs[k]) || 0, dailyBooks[k] || book.id);
+          renderGoalAndHeatmap();
+          renderView();
+          if (activeDetailBookId === book.id && !document.getElementById('detailModal').classList.contains('hidden')) {
+            renderDetailBody(book);
+          }
+          showToast(`이전 페이지(${beforePage}p)로 되돌렸어요`);
+        } : null;
+
+        if (!silent && pageDelta !== 0) {
+          if (clamped >= max && prevStatus !== 'completed') {
+            showToast(`"${book.title}" 완독!`, { undoAction });
+          } else {
+            const label = (opts && opts.toastLabel)
+              ? opts.toastLabel
+              : `${beforePage}p → ${clamped}p (${pageDelta > 0 ? '+' : ''}${pageDelta}p)`;
+            showToast(label, { undoAction });
+          }
+        }
+
         const card = document.querySelector(`[data-book-card="${bookId}"]`);
         const stay = activeTab === 'all' || activeTab === book.status;
         if (!card || !stay || book.status !== prevStatus) { renderView(); return; }
         previewSlider(card, book, clamped);
-        const slider = card.querySelector('.book-slider');
-        if (slider) slider.value = clamped;
       }
 
       function statusMeta(status) {
@@ -2144,9 +2223,9 @@ ${memoText}
           const courseBadge = plan.mode === 'deep'
             ? `<span class="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#EFEBE2] text-[#3E3A35] border border-[#DFD8CA]">🧠 사색·${plan.dailyTargetMinutes}분</span>`
             : `<span class="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#F4EEE2] text-[#8C6B35] border border-[#DFD0B4]">⚡ 속도·${plan.dailyTargetPages}p</span>`;
-          const sliderTrack = isDarkTheme
-            ? `linear-gradient(to right, #B89352 0%, #EAD3A5 ${pct}%, #262932 ${pct}%)`
-            : `linear-gradient(to right, #B28C4E ${pct}%, #E7E1D6 ${pct}%)`;
+          const fillGrad = isDarkTheme
+            ? 'linear-gradient(90deg, #B89352 0%, #EAD3A5 100%)'
+            : 'linear-gradient(90deg, #9E7A3F 0%, #D5B57B 100%)';
           return `
             <article data-book-card="${id}" class="bg-white shadow-sm border border-[#E5DFD3] rounded-2xl p-3.5 transition hover:border-[#C6A46C]">
               <div class="flex gap-3.5">
@@ -2168,7 +2247,9 @@ ${memoText}
                     </div>
                   </div>
                   <div class="mt-2.5 space-y-1.5">
-                    <input type="range" min="0" max="${book.totalPages}" value="${book.currentPage}" data-slider-id="${id}" class="book-slider" aria-label="${escapeHtml(book.title)} 읽은 페이지" style="background: ${sliderTrack};" />
+                    <div class="w-full h-1.5 rounded-full bg-[#E7E1D6] overflow-hidden select-none pointer-events-none" aria-hidden="true">
+                      <div class="book-prog-fill h-full rounded-full transition-all duration-200" style="width: ${pct}%; background: ${fillGrad};"></div>
+                    </div>
                     <div class="flex items-center justify-between text-xs">
                       <span class="book-pct font-semibold text-[#8C6B35]">${pct}%</span>
                       <button type="button" data-direct-page="${id}" class="book-page-btn text-[#3E3A35] hover:text-[#141416] font-medium px-1.5 py-1 rounded-md hover:bg-[#EFE6D5] transition" title="눌러서 페이지 직접 입력">${book.currentPage} / ${book.totalPages}p</button>
@@ -2195,18 +2276,6 @@ ${memoText}
 
       const bookListEl = document.getElementById('bookList');
 
-      bookListEl.addEventListener('input', e => {
-        const slider = e.target.closest('.book-slider');
-        if (!slider) return;
-        const book = books.find(b => b.id === slider.dataset.sliderId);
-        const card = slider.closest('[data-book-card]');
-        if (book && card) previewSlider(card, book, slider.value);
-      });
-      bookListEl.addEventListener('change', e => {
-        const slider = e.target.closest('.book-slider');
-        if (slider) updateBookPage(slider.dataset.sliderId, slider.value, false);
-      });
-
       bookListEl.addEventListener('click', e => {
         const deltaBtn = e.target.closest('[data-delta-id]');
         if (deltaBtn) {
@@ -2215,11 +2284,9 @@ ${memoText}
           const book = books.find(b => b.id === id);
           if (book) {
             const before = book.currentPage;
-            updateBookPage(id, before + delta, false);
-            const moved = book.currentPage - before;
-            if (moved !== 0 && book.currentPage < book.totalPages) {
-              showToast(`${moved > 0 ? '+' : ''}${moved}p 반영 (${book.currentPage}p)`);
-            }
+            const target = Math.max(0, Math.min(book.totalPages, before + delta));
+            const moved = target - before;
+            updateBookPage(id, target, false, { toastLabel: `${moved > 0 ? '+' : ''}${moved}p 반영 (${target}p)` });
           }
           return;
         }
@@ -2282,7 +2349,10 @@ ${memoText}
         e.preventDefault();
         if (directPageBookId && directPageInput.value.trim() !== '') {
           updateBookPage(directPageBookId, directPageInput.value, false);
-          showToast('페이지를 업데이트했어요');
+          if (activeDetailBookId === directPageBookId && !detailModal.classList.contains('hidden')) {
+            const b = books.find(x => x.id === directPageBookId);
+            if (b) renderDetailBody(b);
+          }
         }
         closeModal(pageInputModal);
       });
@@ -2350,11 +2420,32 @@ ${memoText}
               <div class="text-sm font-bold text-[#141416]">${escapeHtml(book.title)}</div>
               <div class="text-xs text-[#736E67]">${escapeHtml(book.author)} · ${escapeHtml(book.publisher)}</div>
               <div class="text-xs text-[#8A847C]">ISBN ${escapeHtml(book.isbn || '-')} · ${book.totalPages}쪽</div>
-              <div class="pt-1 flex items-center gap-2">
-                <div class="flex-1 h-2 bg-[#EAE4D8] rounded-full overflow-hidden"><div class="h-full bg-[#C6A46C]" style="width: ${pct}%"></div></div>
-                <span class="text-xs font-semibold text-[#8C6B35]">${pct}%</span>
+              <div class="pt-1 flex items-center gap-2 text-xs">
+                <span id="detailHeaderPct" class="font-bold text-[#8C6B35] timer-digits">${pct}%</span>
+                <span class="text-[#8A847C]">·</span>
+                <button type="button" id="detailDirectPageBtn" class="font-semibold text-[#3E3A35] hover:text-[#8C6B35] underline decoration-[#DFD0B4] underline-offset-2 timer-digits transition">${book.currentPage} / ${book.totalPages}p</button>
               </div>
             </div>
+          </div>
+
+          <!-- Custom Thumb-Only Pointer Drag Slider (iPad Safe: Track tap disabled!) -->
+          <div class="bg-[#F6F3ED] border border-[#DFD8CA] rounded-2xl px-4 py-3 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-[#141416]">진행률 조절</span>
+              <span id="detailSliderReadout" class="font-bold text-[#8C6B35] timer-digits">${book.currentPage} / ${book.totalPages}p (${pct}%)</span>
+            </div>
+            <div id="detailSliderTrack" class="relative h-9 flex items-center select-none">
+              <div class="w-full h-2 rounded-full bg-[#E7E1D6] overflow-hidden pointer-events-none">
+                <div id="detailSliderFill" class="h-full rounded-full" style="width: ${pct}%; background: linear-gradient(90deg, #9E7A3F 0%, #D5B57B 100%);"></div>
+              </div>
+              <button type="button" id="detailSliderThumb" role="slider" aria-label="읽은 페이지 조절 (원을 누른 채 드래그)" aria-valuemin="0" aria-valuemax="${book.totalPages}" aria-valuenow="${book.currentPage}"
+                class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-10 h-10 flex items-center justify-center cursor-grab active:cursor-grabbing focus:outline-none"
+                style="left: ${pct}%; touch-action: none;">
+                <span id="detailThumbTip" class="hidden absolute -top-7 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-[#141416] text-[#F5F2EC] text-[11px] font-bold shadow-md whitespace-nowrap timer-digits pointer-events-none">${book.currentPage}p</span>
+                <span class="detail-thumb-visual block"></span>
+              </button>
+            </div>
+            <p class="text-[11px] text-[#8A847C]">원을 누른 채 좌우로 드래그하세요 · 막대 빈 곳 터치는 실수 방지를 위해 잠겨 있어요</p>
           </div>
 
           <button type="button" id="detailStartFocusBtn" class="w-full py-2.5 rounded-xl bg-[#EFE6D5] text-[#8C6B35] border border-[#D4BC91] text-xs font-bold hover:bg-[#EFE6D5] transition">⏱ 이 책으로 독서 모드 시작하기 (타이머 · 속도 측정)</button>
@@ -2398,6 +2489,90 @@ ${memoText}
             </form>
             <div class="space-y-2.5 pt-1">${memosHtml}</div>
           </div>`;
+
+        const detailDirectBtn = document.getElementById('detailDirectPageBtn');
+        if (detailDirectBtn) {
+          detailDirectBtn.addEventListener('click', () => openDirectPageModal(book.id));
+        }
+
+        // Thumb-Only Pointer Drag Slider (Ignores track clicks completely — iPad Safari safe)
+        const trackEl = document.getElementById('detailSliderTrack');
+        const fillEl = document.getElementById('detailSliderFill');
+        const thumbEl = document.getElementById('detailSliderThumb');
+        const tipEl = document.getElementById('detailThumbTip');
+        const readoutEl = document.getElementById('detailSliderReadout');
+        const headerPctEl = document.getElementById('detailHeaderPct');
+
+        if (trackEl && thumbEl && fillEl) {
+          let isDraggingThumb = false;
+          let draftPage = book.currentPage;
+          const maxPages = Math.max(1, Number(book.totalPages) || 1);
+
+          function paintThumbPosition(pageVal) {
+            const p = Math.max(0, Math.min(maxPages, Math.round(pageVal)));
+            draftPage = p;
+            const ratioPct = (p / maxPages) * 100;
+            const displayPct = Math.min(100, Math.round(ratioPct));
+            fillEl.style.width = `${ratioPct}%`;
+            thumbEl.style.left = `${ratioPct}%`;
+            thumbEl.setAttribute('aria-valuenow', String(p));
+            if (tipEl) tipEl.textContent = `${p}p`;
+            if (readoutEl) readoutEl.textContent = `${p} / ${maxPages}p (${displayPct}%)`;
+            if (headerPctEl) headerPctEl.textContent = `${displayPct}%`;
+            if (detailDirectBtn) detailDirectBtn.textContent = `${p} / ${maxPages}p`;
+          }
+
+          function pageFromClientX(clientX) {
+            const rect = trackEl.getBoundingClientRect();
+            if (!rect.width) return draftPage;
+            const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+            return Math.round(ratio * maxPages);
+          }
+
+          thumbEl.addEventListener('pointerdown', e => {
+            e.preventDefault();
+            e.stopPropagation();
+            isDraggingThumb = true;
+            thumbEl.classList.add('detail-thumb-dragging');
+            if (tipEl) tipEl.classList.remove('hidden');
+            try { thumbEl.setPointerCapture(e.pointerId); } catch (_) {}
+          });
+
+          thumbEl.addEventListener('pointermove', e => {
+            if (!isDraggingThumb) return;
+            e.preventDefault();
+            paintThumbPosition(pageFromClientX(e.clientX));
+          });
+
+          function finishThumbDrag(e) {
+            if (!isDraggingThumb) return;
+            isDraggingThumb = false;
+            thumbEl.classList.remove('detail-thumb-dragging');
+            if (tipEl) tipEl.classList.add('hidden');
+            try { if (e && e.pointerId != null) thumbEl.releasePointerCapture(e.pointerId); } catch (_) {}
+            if (draftPage !== book.currentPage) {
+              updateBookPage(book.id, draftPage, false);
+              renderDetailBody(book);
+            }
+          }
+
+          thumbEl.addEventListener('pointerup', finishThumbDrag);
+          thumbEl.addEventListener('pointercancel', finishThumbDrag);
+
+          // Keyboard support on focused thumb
+          thumbEl.addEventListener('keydown', e => {
+            const step = e.shiftKey ? 10 : 1;
+            if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              updateBookPage(book.id, Math.min(maxPages, book.currentPage + step), false);
+              renderDetailBody(book);
+            } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+              e.preventDefault();
+              updateBookPage(book.id, Math.max(0, book.currentPage - step), false);
+              renderDetailBody(book);
+            }
+          });
+        }
 
         document.getElementById('detailStartFocusBtn').addEventListener('click', () => {
           closeModal(detailModal);
@@ -4525,12 +4700,10 @@ ${corpus}
       const btn = document.getElementById('themeToggleBtn');
       if (btn) btn.setAttribute('aria-label', isDark ? 'Alabaster 라이트 모드로 전환' : 'Obsidian 다크 모드로 전환');
       try { localStorage.setItem(THEME_STORAGE_KEY, isDark ? 'dark' : 'light'); } catch (_) {}
-      document.querySelectorAll('input[type="range"].book-slider').forEach((el) => {
-        const max = Number(el.max) || 1;
-        const pct = Math.min(100, Math.max(0, Math.round((Number(el.value) / max) * 100)));
+      document.querySelectorAll('.book-prog-fill').forEach((el) => {
         el.style.background = isDark
-          ? `linear-gradient(to right, #B89352 0%, #EAD3A5 ${pct}%, #262932 ${pct}%, #262932 100%)`
-          : `linear-gradient(to right, #B28C4E 0%, #C6A46C ${pct}%, #E7E1D6 ${pct}%, #E7E1D6 100%)`;
+          ? 'linear-gradient(90deg, #B89352 0%, #EAD3A5 100%)'
+          : 'linear-gradient(90deg, #9E7A3F 0%, #D5B57B 100%)';
       });
       // Notify inner closure to refresh 7-day rhythm chart colors if mounted
       window.dispatchEvent(new CustomEvent('inward-theme-change'));
